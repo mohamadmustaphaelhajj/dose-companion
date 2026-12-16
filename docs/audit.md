@@ -1,6 +1,6 @@
 # Audit of the Android pilot
 
-Date: 2026-12-16. Source audited: `mohamadmustaphaelhajj/dose-companion-pilot` at `b9d89da` (2026-11-26). Status: awaiting owner approval. No Phase 0 work starts before approval.
+Date: 2026-12-16. Source audited: `mohamadmustaphaelhajj/dose-companion-pilot` at `b9d89da` (2026-11-26). Status: C1–C4 accepted by the owner on 2026-12-16 as proposed; audit approval is the merge of this PR.
 
 ## Summary
 
@@ -66,7 +66,9 @@ All will be re-expressed as Dart tests. Counts below were measured in this audit
 
 New Dart tests required by Appendix C that the pilot never had: events/undone/skipped, conflict merge, idempotent upsert, freshness, pattern parser EN/FR/TR, spacing constraint, token matching, `every_n_days`, half-gap double-dose warning, i18n/RTL, RLS and invite codes.
 
-## 5. Conflicts between pilot behavior and the spec (owner decision needed)
+## 5. Conflicts between pilot behavior and the spec
+
+Owner decision (2026-12-16): all four proposals below are accepted as written. Appendix C's "fall-back repeated hour yields two distinct slots" is superseded by C1.
 
 **C1. Daylight-saving "fall back" hour.** On the night clocks go back, 1:30 AM happens twice. The pilot creates **one** dose (tested). Spec 6.2 says each date+time has one identity, but Appendix C says the repeated hour yields **two** distinct slots. Two slots would ring twice and could invite a double dose. *Proposal:* one dose at the first 1:30; keep `repeat_index` only as part of the key format. Edit Appendix C.
 
