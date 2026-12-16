@@ -1,22 +1,53 @@
-.gradle/
-**/build/
-.idea/
-*.iml
-local.properties
-.DS_Store
+# Secrets and personal data: never commit
 .env
 .env.*
 !.env.example
 *.jks
 *.keystore
+*.p8
+*.p12
+*.mobileprovision
+key.properties
+google-services.json
+GoogleService-Info.plist
+/private/
+*.mp4
+*.mov
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+**/build/
+coverage/
+*.g.dart.bak
+
+# Android
+.gradle/
+local.properties
 captures/
 *.apk
 *.aab
-*.litertlm
-*.gguf
 .cxx/
 **/.cxx/
-.tools/
 
+# iOS / macOS
+**/Pods/
+**/xcuserdata/
+**/DerivedData/
+**/Flutter/ephemeral/
+**/.symlinks/
+
+# Editors and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Python helpers
 __pycache__/
 *.pyc
+lib/l10n/generated/

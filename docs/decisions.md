@@ -1,0 +1,101 @@
+# Project decisions
+
+## Intended experience
+
+The first user has an Android phone and a Windows laptop. The Android app provides local offline reminders and camera assistance; a later installable web app provides the Windows companion. People configure their own medication and daily times. Start with a free deployment within service quotas and evaluate costs before expanding distribution.
+
+The camera flow is:
+
+1. Prompt: "Show the medication." Read the bottle's label and compare medication name and strength with the scheduled medication. A label match is evidence about packaging, not bottle contents.
+2. Prompt: "Take the medication." Assess a sequence of visible hand and mouth movements. Record only what the detector supports; do not claim confirmed swallowing.
+3. Ask the user to confirm they have taken the dose. An automatic detector result alone never writes a taken record.
+4. Save the scheduled dose and actual timestamp, plus the confirmation method. Preserve uncertainty and correction events rather than silently overwriting history.
+
+Users are assumed to be acting honestly. Vision accuracy and uncertainty remain engineering concerns even without adversarial users. A failed camera attempt must not ask the user to take medication again; provide manual confirmation and record its method.
+
+## Privacy
+
+- Local-reader paths do not upload camera input. The owner later authorized selected still-photo uploads through OpenAI under standard retention for the personal cloud experiment; see the cloud-reader decision below. Camera inputs are not intentionally persisted by the app or backend.
+- Experimental local-model weights and runtime caches are confined to the research branch. Main uses the cloud reader with explicit upload consent; offline-only builds remove network permission.
+- Store only the schedule and minimal journal metadata required for history and future synchronization. Do not keep raw OCR text from the rest of a prescription label, which may contain personal information.
+- Public GitHub content and demos use fictional medication labels, never a friend's records.
+- No analytics, advertising, face identification or biometric templates.
+- Future accounts require per-user access rules and a deletion/export design before any personal data is synchronized.
+
+## Reminder behavior
+
+Priority controls escalation, not dose amount or instructions about late/missed doses. The app provides no automatic recommendation to take an additional dose. Uncertainty remains distinct from confirmed, pending and missed states.
+
+Offline support cannot make one disconnected device aware of an entry on another disconnected device. Show synchronization freshness and handle conflicting events when reconnecting. Do not present stale data as current certainty.
+
+## Initial implementation choices
+
+- Native Android application using Java 17 and framework views; minSdk 26.
+- A pure Java core module, with scheduling and explicit confirmation rules independent of the interface.
+- SQLite storage with transactions, foreign keys, and a unique constraint for a taken dose's scheduled identity.
+- Daily times use the schedule's saved time zone; they do not automatically change while traveling.
+- Archive rather than hard-delete medications so journal entries retain their context.
+- No fake CV results, simulated reminders, example patient records, or placeholder authentication in production flows.
+- Java avoids adding a separate language/plugin toolchain to the first milestone; CV, reminders and sync are separate subsequent changes. Revisit UI architecture when the workflows mature.
+
+## Delivery and review
+
+The current experimental OCR/local-VLM design, pinned model, phone benchmarks and reproduction steps are preserved on the experimentation branch. Setup scans yield editable suggestions requiring user confirmation; daily matching compares independent readings with the confirmed profile. Routine OCR searches for confirmed profile details and compares observed strength exactly. The optional VLM receives neither expected values nor the OCR answer. This does not train the model on the user's bottle.
+
+This workspace initially had Java but no Android SDK or Android Studio. After Android Studio and the SDK were installed, the debug APK built successfully using Gradle 8.13 and JDK 22. It was installed and launched on the user's ARM64 API 37 emulator on November 19, 2026, and the initial screen was visually checked. Full workflow and physical-device testing are still required before claiming the Android app works end to end.
+
+Each milestone should produce a reviewable change. Ask the owner before every commit. The connected GitHub tools support changes in existing repositories but currently expose no repository-creation operation; the owner may need to create the empty public repository first.
+
+## Reminder milestone
+
+Reminders use a separate SQLite queue (database version 2), a single local AlarmManager alarm, and explicit notification/alarm permissions. The migration preserves the version 1 journal. Notification actions open a specific scheduled dose, snooze ten minutes, or record uncertainty. Dismissal and uncertainty pause that occurrence without marking it taken. Repeat counts are bounded by priority and stop before the next dose or after two hours.
+
+Keep the validated reminders tree staged before starting camera edits. A tree/patch checkpoint in `.git` allows a later reminder-only commit while preserving uncommitted camera work. No commit is made by checkpointing, and the owner must approve the actual commit. See `docs/reminder-testing.md`.
+
+## Sequential prescription review
+
+The current scanner asks for name, strength and directions separately, with explicit review and confirmation before every transition. It uses OCR without loading the experimental VLM. Directions can be collected in sections and corrected by the user; quantities and reminder times are never inferred. Database v3 adds only a table of user-confirmed directions, preserving the v1/v2 medication, reminder and journal records. Confirmed fields survive rotation while unconfirmed OCR and image buffers are discarded.
+
+## Local extraction feature branch
+
+The owner authorized implementing and committing a local-model experiment on `feature/local-label-extraction`. The branch retains the existing scanner and adds a separate two/three-photo, per-image LFM2.5-VL-1.6B-Extract flow. Model drafts and independent OCR are shown with source photos; differing strengths or directions require explicit human review. Expected prescription values are withheld from the model. Photos and unconfirmed readings are discarded on background/rotation. No cloud inference, automatic dose logging or automatic prescription scheduling is introduced. Build with `-PlocalExperiment=true` for an isolated app and journal. Reproduction and measurements are preserved on `feature/label-reader-experiments`.
+
+## Single combined label image
+
+Following owner testing, the branch now assembles overlapping photos **before** extraction. OpenCV 4.12.0 ORB/RANSAC registers adjacent photos with bounded scale/rotation, rejects weak/missing overlaps, and selects one side of each overlap rather than blending duplicate text. The user reviews the actual joined pixels and seams before exactly one model call. OCR is an independent reading of that same joined image. Expected prescription values remain withheld. This is not full cylindrical unwarping; real bottle curvature can require retaking photos. Panorama and source images are cleared on background/rotation. Current validation and measured model errors are recorded in the experiment guide.
+
+## Cloud photo-reader personal experiment
+
+The owner rejected constrained bottle rotation and requested a few separate photos sent together to a cloud model. They selected OpenAI, requested help with API setup, and explicitly allowed standard API retention for their personal experiment after being told about up-to-30-day abuse-monitoring retention and approval requirements for Zero Data Retention. The Lab cloud build uses one multi-image Responses API request, `store:false`, a server-held API key, and separate upload and result confirmations. The Mac localhost/USB bridge has no image/request-body logging or persistence. This personal approval does not establish medical-data compliance or cover a public rollout. Ordinary offline builds retain no internet permission. Current setup and checks are in [the cloud guide](cloud-label-reader.md).
+
+## Main/API version and experiment archive
+
+The owner authorized publishing the cloud API version to main and preserving experimental work on a feature branch. The complete prior snapshot is on `feature/label-reader-experiments`; main retains the journal, reminders, sequential OCR scanner and cloud multi-photo reader, without local VLM/panorama runtime dependencies. Cloud reading is enabled by default; `-PcloudExperiment=false` keeps an offline-only build, and `-PcloudExperiment=true` retains the isolated Lab install for development.
+
+---
+
+# Flutter rewrite decisions (from 2026-12-16)
+
+The sections above are the pilot's decisions, carried forward for context. Entries below govern the Flutter rewrite and win where they differ. Full spec: `dose-companion-specs.md` (owner's project files). Build plan and the "Decisions so far" table are in the owner's plan document.
+
+| Date | Decision | Why |
+| --- | --- | --- |
+| 2026-12-16 | Rewrite in Flutter (iOS 15+, Android 8.0+/API 26) in this repo; `dose-companion-pilot` stays untouched as the reference | Spec D1; owner choice |
+| 2026-12-16 | Work on branches; the owner approves each pull request before it merges to `main` (replaces "ask before every commit") | Owner choice |
+| 2026-12-16 | Layers: `packages/domain` (pure Dart, no Flutter imports), `lib/data`, `lib/platform`, `lib/ui` | Spec 15.1; domain tests run with `dart test` and no device |
+| 2026-12-16 | State management: Riverpod 3 | Mainstream, compile-safe providers, testable without widgets, overrides make fakes easy for alarms/camera/backend |
+| 2026-12-16 | Pilot rule "a detector alone never writes a taken record" is relaxed: the detector may write an `observed` record only when the full sequence passes thresholds, only when auto-log is enabled for that patient, and always with a visible Undo; failed detection never writes anything | Spec 11.5 |
+| 2026-12-16 | iPhone ring: AlarmKit alarm (iOS 26+) is the main offline ring, Open goes to the camera check; CallKit dropped or demoted | Owner; a local alarm cannot raise CallKit from a killed app |
+| 2026-12-16 | Two devices recording the same slot offline: server keeps both, earliest time wins, "Recorded on two devices" + caregiver alert; each phone still refuses a second taken locally | Owner; reconciles spec 5.3 and 6.4 |
+| 2026-12-16 | iOS 64-notification limit: group same-time doses, fill nearest-first to 60, top up on open/background refresh/push, caregiver sees "scheduled through [day]" | Owner |
+| 2026-12-16 | Label scanning languages: English and Turkish; no Arabic label OCR. App UI languages: EN, FR, AR | Owner |
+| 2026-12-16 | DIN lookup (Health Canada) kept as an optional setup-time hint | Owner |
+| 2026-12-16 | Schedule pattern `every_n_days`; patient meal-time and bedtime profile; `Person.auth_user_id` | Owner; spec gaps |
+| 2026-12-16 | Already-taken warning when the slot is taken or the last dose was less than half the normal gap ago; warning, never a block | Owner |
+| 2026-12-16 | One circle per parent | Owner |
+| 2026-12-16 | Escalation: first delivery rings, follow-ups are notifications (to be reviewed in use) | Owner |
+| 2026-12-16 | C1: daylight-saving fall-back hour yields one dose, not two | Owner; avoids a double reminder |
+| 2026-12-16 | C2: a strength found only inside the directions is used only when it exactly matches the saved strength and no other strength is visible | Owner |
+| 2026-12-16 | C3: name fuzziness at most 1 character for names of 6+ letters; aliases explicit and user-confirmed; strength always exact | Owner |
+| 2026-12-16 | C4: keep the pilot's per-field multi-frame evidence model; hit count configurable 2–3, default set from device measurements | Owner |
+| 2026-12-16 | Strength amounts are compared as normalized decimal strings, never floating point; a leading-dot amount (".5 mg") is rejected as unknown | A lost leading digit must never become a value |

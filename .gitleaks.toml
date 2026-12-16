@@ -1,0 +1,4 @@
+title = "dose-companion"
+
+[extend]
+useDefault = true

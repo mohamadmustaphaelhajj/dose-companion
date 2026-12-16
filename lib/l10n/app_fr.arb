@@ -1,0 +1,9 @@
+{
+  "@@locale": "fr",
+  "appTitle": "Dose Companion",
+  "placeholderHeading": "Aujourd’hui",
+  "placeholderBody": "Vos médicaments s’afficheront ici.",
+  "languageButton": "Langue",
+  "languageSheetTitle": "Choisir une langue",
+  "notMedicalAdvice": "Dose Companion est un outil de rappel et de suivi. Ce n’est pas un avis médical."
+}

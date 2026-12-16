@@ -1,0 +1,15 @@
+{
+  "@@locale": "en",
+  "appTitle": "Dose Companion",
+  "@appTitle": {"description": "App name shown in the title bar."},
+  "placeholderHeading": "Today",
+  "@placeholderHeading": {"description": "Heading of the placeholder Today screen."},
+  "placeholderBody": "Your medications will appear here.",
+  "@placeholderBody": {"description": "Body text on the placeholder screen before any medication exists."},
+  "languageButton": "Language",
+  "@languageButton": {"description": "Button that opens the language picker."},
+  "languageSheetTitle": "Choose a language",
+  "@languageSheetTitle": {"description": "Title of the language picker."},
+  "notMedicalAdvice": "Dose Companion is a reminder and record-keeping aid. It is not medical advice.",
+  "@notMedicalAdvice": {"description": "Required disclaimer (spec 18.3)."}
+}

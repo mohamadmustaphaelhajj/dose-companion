@@ -1,6 +1,0 @@
-<resources>
-    <style name="Theme.DoseCompanion" parent="Theme.DoseCompanion.Base">
-        <item name="android:navigationBarColor">#F5F6F0</item>
-        <item name="android:windowLightNavigationBar">true</item>
-    </style>
-</resources>

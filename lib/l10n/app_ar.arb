@@ -1,0 +1,9 @@
+{
+  "@@locale": "ar",
+  "appTitle": "Dose Companion",
+  "placeholderHeading": "اليوم",
+  "placeholderBody": "ستظهر أدويتك هنا.",
+  "languageButton": "اللغة",
+  "languageSheetTitle": "اختر اللغة",
+  "notMedicalAdvice": "Dose Companion أداة للتذكير وحفظ السجلات، وليست نصيحة طبية."
+}
