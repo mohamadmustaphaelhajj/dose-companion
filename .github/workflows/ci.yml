@@ -67,6 +67,19 @@ jobs:
           channel: stable
           cache: true
       - run: flutter build apk --debug
+      - name: Release build signed with a throwaway key
+        # Exercises the release signing path used by distribution, with a key
+        # made on the runner and discarded afterwards.
+        run: |
+          DC_SIGNING_DIR="$RUNNER_TEMP/sig" DC_NONINTERACTIVE=1 bash tool/make_signing_key.sh
+          export DC_KEYSTORE_PATH="$RUNNER_TEMP/sig/release.p12"
+          export DC_KEYSTORE_PASSWORD="$(cat "$RUNNER_TEMP/sig/password.txt")"
+          flutter build apk --release
+          want=$(keytool -list -keystore "$DC_KEYSTORE_PATH" -storepass "$DC_KEYSTORE_PASSWORD" | grep -o 'SHA-256): .*' | cut -d' ' -f2)
+          got=$(keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk | grep 'SHA256:' | head -1 | awk '{print $2}')
+          echo "key: $want"; echo "apk: $got"
+          test -n "$want" && test "$want" = "$got"
+          rm -rf "$RUNNER_TEMP/sig"
       - uses: actions/upload-artifact@v7
         with:
           name: dose-companion-debug-apk
