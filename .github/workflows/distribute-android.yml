@@ -55,6 +55,9 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - name: Use Maven Central mirror and cache Gradle
+        run: mkdir -p ~/.gradle/init.d && cp .github/gradle/maven-mirror.init.gradle ~/.gradle/init.d/
+      - uses: gradle/actions/setup-gradle@v6
       - name: Restore signing key
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

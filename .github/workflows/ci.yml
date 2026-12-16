@@ -66,6 +66,9 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - name: Use Maven Central mirror and cache Gradle
+        run: mkdir -p ~/.gradle/init.d && cp .github/gradle/maven-mirror.init.gradle ~/.gradle/init.d/
+      - uses: gradle/actions/setup-gradle@v6
       - run: flutter build apk --debug
       - name: Release build signed with a throwaway key
         # Exercises the release signing path used by distribution, with a key
