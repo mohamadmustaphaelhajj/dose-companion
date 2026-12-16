@@ -7,13 +7,9 @@ beforeSettings { settings ->
     settings.pluginManagement.repositories {
         maven { url = mirror }
     }
-}
-
-allprojects {
-    buildscript.repositories {
-        maven { url = mirror }
-    }
-    repositories {
+    // Added at settings level, not per project: Flutter's Gradle build
+    // prefers settings repositories and rejects project-level ones.
+    settings.dependencyResolutionManagement.repositories {
         maven { url = mirror }
     }
 }

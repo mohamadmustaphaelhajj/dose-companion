@@ -68,7 +68,13 @@ jobs:
           cache: true
       - name: Use Maven Central mirror and cache Gradle
         run: mkdir -p ~/.gradle/init.d && cp .github/gradle/maven-mirror.init.gradle ~/.gradle/init.d/
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
       - run: flutter build apk --debug
       - name: Release build signed with a throwaway key
         # Exercises the release signing path used by distribution, with a key
