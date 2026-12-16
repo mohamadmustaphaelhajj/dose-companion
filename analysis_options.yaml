@@ -4,6 +4,7 @@ analyzer:
   exclude:
     - build/**
     - lib/l10n/generated/**
+    - packages/** # analyzed in its own CI step with its own dependencies
     - android/**
     - ios/**
     - macos/**
