@@ -8,6 +8,8 @@ flutter test                         # app widget tests (EN/FR/AR, RTL, 200% tex
 flutter analyze && dart format --set-exit-if-changed lib test packages
 ```
 
+Backend security tests: run `supabase/tests/rls_and_invites_test.sql` as one script against a Supabase project (SQL editor or `psql`). It creates fictional users, runs every check, and ends by raising `ALL BACKEND TESTS PASSED (rolled back)`, so nothing is kept. Any failure raises `FAILED: <check>`.
+
 CI runs the same on every push, plus gitleaks and an Android debug build.
 
 ## Status
@@ -17,6 +19,7 @@ CI runs the same on every push, plus gitleaks and an Android debug build.
 | 2026-12-16 | Domain: reminder policy (13 ported checks) and strength normalization/traps | 44 passed | Cloud container, Dart 3.14 |
 | 2026-12-16 | Domain: schedules (daily, every N hours/days, weekly, as-needed), DST gap/overlap, versions, locked spacing, windows, status derivation, record checks, offline conflicts, double-dose guard | 104 passed in total | Cloud container, Dart 3.14 |
 | 2026-12-16 | Local database (Drift/SQLite): one take per dose enforced by storage, append-only journal triggers, archive-not-delete, constraints, undo, idempotent sync merge, two-device conflict kept, outbox, reopen persistence | 18 passed | Cloud container, in-memory and file SQLite |
+| 2026-12-16 | Backend (Supabase, Postgres 17): invite code format and hash-only storage, patient and caregiver redeem, single use, case-insensitive codes, outsider cannot read or write any table or create invites, patient cannot write caregiver records, append-only journal (no update/delete), two-device takes both kept, removal revokes access at once, expired codes refused, 5-failure throttle | All passed, rolled back | Live project, ca-central-1 |
 | 2026-12-16 | App: language switching EN/FR/AR, RTL, 200% text scale, device-language default | 5 passed | Cloud container, Flutter 3.50.3 |
 
 Not yet tested: anything on a phone. Device and manual acceptance checks start with the first installable builds.
