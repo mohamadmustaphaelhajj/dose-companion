@@ -75,6 +75,43 @@ class TodayService {
     return result;
   }
 
+  /// Unresolved slots from today through [days] days ahead, for local
+  /// reminders. Taken, skipped and "not sure" slots get no reminders
+  /// (spec 7.2).
+  Future<List<ReminderSlot>> reminderSlots(DateTime now, {int days = 7}) async {
+    final planned = await _repo.plannedItems();
+    final rows = await _repo.itemRows();
+    final result = <ReminderSlot>[];
+    for (final item in planned) {
+      final row = rows[item.itemId]!;
+      if (row.archivedAt != null) continue;
+      final zone = item.versions.last.timeZone;
+      final today = Zones.dateOf(now, zone);
+      for (var d = 0; d < days; d++) {
+        for (final slot in item.slotsOn(today.addDays(d))) {
+          final expires = item.expiresAt(slot);
+          if (!expires.isAfter(now)) continue;
+          final state = SlotState.derive(
+            await _journal.eventsForSlot(slot.key),
+            now: now,
+            windowEnd: expires,
+          );
+          if (state.status != DoseStatus.pending) continue;
+          result.add(
+            ReminderSlot(
+              slotKey: slot.key,
+              itemName: row.displayName,
+              scheduledAt: slot.scheduledAt,
+              expiresAt: expires,
+              priority: Priority.values.byName(row.priority),
+            ),
+          );
+        }
+      }
+    }
+    return result;
+  }
+
   Future<TakeCheck> checkTake(TodayEntry entry, DateTime now) async {
     if (entry.state.status == DoseStatus.taken) {
       return TakeAlreadyRecorded(entry.state.takenAt!);

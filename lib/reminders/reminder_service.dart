@@ -7,6 +7,10 @@ typedef ReminderText = ({String title, String body});
 
 /// Where reminders go: the platform's local notifications, or a fake in tests.
 abstract interface class NotificationGateway {
+  Future<void> init();
+
+  /// Asks for notification and exact-alarm permission; true when allowed.
+  Future<bool> requestPermissions();
   Future<void> cancelAll();
   Future<void> schedule(PlannedReminder reminder, ReminderText text);
 }

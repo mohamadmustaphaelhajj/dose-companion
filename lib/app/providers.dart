@@ -4,6 +4,9 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import '../data/local/care_repository.dart';
 import '../data/local/database.dart';
 import '../data/local/dose_journal.dart';
+import '../l10n/generated/app_localizations.dart';
+import '../reminders/local_notifications.dart';
+import '../reminders/reminder_service.dart';
 import 'today.dart';
 
 /// The on-device database. Tests override this with an in-memory one.
@@ -39,3 +42,37 @@ final deviceZoneProvider = Provider<Future<String> Function()>(
 final todayProvider = FutureProvider<List<TodayEntry>>((ref) {
   return ref.watch(todayServiceProvider).entries(ref.watch(clockProvider)());
 });
+
+/// Local notifications. Tests override this with a fake.
+final notificationGatewayProvider = Provider<NotificationGateway>(
+  (ref) => LocalNotificationsGateway(),
+);
+
+final reminderServiceProvider = Provider<ReminderService>(
+  (ref) => ReminderService(
+    ref.watch(todayServiceProvider),
+    ref.watch(notificationGatewayProvider),
+  ),
+);
+
+/// Re-plans every reminder after any change, in the current language.
+Future<void> refreshReminders(Ref ref, AppLocalizations l10n) =>
+    ref.read(reminderServiceProvider).refresh(ref.read(clockProvider)(), (r) {
+      return (
+        title: r.ring ? l10n.reminderTitle : l10n.reminderFollowUpTitle,
+        body: r.itemNames.join(', '),
+      );
+    });
+
+/// After a write: reload Today and reschedule reminders.
+Future<void> afterChange(WidgetRef ref, AppLocalizations l10n) async {
+  ref.invalidate(todayProvider);
+  await ref.read(remindersRefresherProvider)(l10n);
+}
+
+/// Lets widgets trigger [refreshReminders] without holding a [Ref].
+final remindersRefresherProvider =
+    Provider<Future<void> Function(AppLocalizations)>(
+      (ref) =>
+          (l10n) => refreshReminders(ref, l10n),
+    );

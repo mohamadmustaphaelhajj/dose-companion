@@ -1,6 +1,6 @@
 import 'dart:io' show Platform;
 
-import 'package:domain/domain.dart';
+import 'package:domain/domain.dart' show PlannedReminder, Zones;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -31,9 +31,8 @@ class LocalNotificationsGateway implements NotificationGateway {
     importance: Importance.high,
   );
 
-  Future<void> init({
-    void Function(NotificationResponse)? onTap,
-  }) async {
+  @override
+  Future<void> init() async {
     Zones.init();
     await _plugin.initialize(
       settings: const InitializationSettings(
@@ -44,7 +43,6 @@ class LocalNotificationsGateway implements NotificationGateway {
           requestSoundPermission: false,
         ),
       ),
-      onDidReceiveNotificationResponse: onTap,
     );
     final android = _android;
     await android?.createNotificationChannel(ringChannel);
@@ -60,6 +58,7 @@ class LocalNotificationsGateway implements NotificationGateway {
 
   /// Asks for what reminders need, one permission at a time (spec 7.3).
   /// Returns whether notifications are allowed.
+  @override
   Future<bool> requestPermissions() async {
     if (Platform.isIOS) {
       final ios = _plugin
@@ -101,9 +100,7 @@ class LocalNotificationsGateway implements NotificationGateway {
           channel.name,
           channelDescription: channel.description,
           importance: channel.importance,
-          priority: Priority.max == Priority.max
-              ? (r.ring ? Priority.max : Priority.high)
-              : Priority.high,
+          priority: r.ring ? Priority.max : Priority.high,
           category: r.ring
               ? AndroidNotificationCategory.alarm
               : AndroidNotificationCategory.reminder,
