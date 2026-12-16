@@ -6,7 +6,15 @@ import 'tables.dart';
 part 'database.g.dart';
 
 @DriftDatabase(
-  tables: [Persons, Items, Schedules, DoseEvents, ActiveTakes, Outbox],
+  tables: [
+    Persons,
+    Items,
+    Schedules,
+    DoseEvents,
+    ActiveTakes,
+    Outbox,
+    LocalSettings,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);

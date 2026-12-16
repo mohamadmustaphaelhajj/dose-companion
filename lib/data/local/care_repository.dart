@@ -1,0 +1,217 @@
+import 'dart:convert';
+
+import 'package:domain/domain.dart';
+import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
+
+import 'database.dart';
+
+const _uuid = Uuid();
+
+/// Client-generated UUIDv7 (time-ordered), so sync upserts are idempotent.
+String newId() => _uuid.v7();
+
+/// The patient whose medications this phone manages, and their circle.
+final class LocalPatient {
+  const LocalPatient({
+    required this.id,
+    required this.circleId,
+    required this.timeZone,
+  });
+  final String id;
+  final String circleId;
+  final String timeZone;
+}
+
+/// A medication entered by hand, with a fixed-times daily schedule.
+final class NewItem {
+  const NewItem({
+    required this.displayName,
+    required this.times,
+    this.strengthText,
+    this.kind = 'prescription',
+  });
+  final String displayName;
+  final String? strengthText;
+  final String kind;
+  final List<LocalTime> times;
+}
+
+/// Items, schedules and the local patient (spec 5.1). Items are archived,
+/// never deleted; schedule edits add versions.
+class CareRepository {
+  CareRepository(this._db);
+  final AppDatabase _db;
+
+  /// This install's device id, created once.
+  Future<String> deviceId() async {
+    final row = await (_db.select(
+      _db.localSettings,
+    )..where((s) => s.key.equals('device_id'))).getSingleOrNull();
+    if (row != null) return row.value;
+    final id = newId();
+    await _db
+        .into(_db.localSettings)
+        .insert(LocalSettingsCompanion.insert(key: 'device_id', value: id));
+    return id;
+  }
+
+  Future<LocalPatient?> patient() async {
+    final row = await (_db.select(
+      _db.persons,
+    )..where((p) => p.role.equals('patient'))).getSingleOrNull();
+    return row == null
+        ? null
+        : LocalPatient(
+            id: row.id,
+            circleId: row.circleId,
+            timeZone: row.timeZone,
+          );
+  }
+
+  /// Creates the phone's patient on first use (single-phone mode; joining a
+  /// caregiver circle comes with sync).
+  Future<LocalPatient> ensurePatient({
+    required String displayName,
+    required String language,
+    required String timeZone,
+    required DateTime now,
+  }) async {
+    final existing = await patient();
+    if (existing != null) return existing;
+    if (!Zones.isValid(timeZone)) {
+      throw ArgumentError.value(timeZone, 'timeZone');
+    }
+    final p = LocalPatient(id: newId(), circleId: newId(), timeZone: timeZone);
+    await _db
+        .into(_db.persons)
+        .insert(
+          PersonsCompanion.insert(
+            id: p.id,
+            circleId: p.circleId,
+            role: 'patient',
+            displayName: displayName,
+            language: language,
+            timeZone: timeZone,
+            createdAt: now,
+          ),
+        );
+    return p;
+  }
+
+  /// Saves an item and its first schedule version. The schedule is validated
+  /// by the domain rules first; invalid input throws [ArgumentError].
+  Future<String> addItem(
+    NewItem item, {
+    required LocalPatient patient,
+    required DateTime now,
+  }) async {
+    final name = item.displayName.trim();
+    if (name.isEmpty) throw ArgumentError('A name is required.');
+    final strength = item.strengthText?.trim();
+    final itemId = newId();
+    final schedule = Schedule(
+      itemId: itemId,
+      version: 1,
+      pattern: SchedulePattern.dailyTimes,
+      timeZone: patient.timeZone,
+      effectiveFrom: now.toUtc(),
+      times: item.times,
+    );
+    await _db.transaction(() async {
+      await _db
+          .into(_db.items)
+          .insert(
+            ItemsCompanion.insert(
+              id: itemId,
+              circleId: patient.circleId,
+              patientId: patient.id,
+              kind: item.kind,
+              displayName: name,
+              strengthText: Value(
+                strength == null || strength.isEmpty ? null : strength,
+              ),
+              verificationMethod: 'none',
+              source: 'other',
+              priority: 'normal',
+              createdAt: now,
+              createdZone: patient.timeZone,
+            ),
+          );
+      await _db.into(_db.schedules).insert(_scheduleRow(schedule));
+    });
+    return itemId;
+  }
+
+  /// Archives an item: no new slots from [now]; history stays (spec 6.6).
+  Future<void> archiveItem(String itemId, DateTime now) =>
+      (_db.update(_db.items)..where((i) => i.id.equals(itemId))).write(
+        ItemsCompanion(archivedAt: Value(now.toUtc())),
+      );
+
+  /// Every item with all its schedule versions, for the planner.
+  Future<List<PlannedItem>> plannedItems() async {
+    final items = await _db.select(_db.items).get();
+    final schedules = await _db.select(_db.schedules).get();
+    return [
+      for (final i in items)
+        PlannedItem(
+          itemId: i.id,
+          displayName: i.displayName,
+          archivedAt: i.archivedAt?.toUtc(),
+          versions: [
+            for (final s in schedules)
+              if (s.itemId == i.id) _schedule(s),
+          ],
+        ),
+    ];
+  }
+
+  /// Display details for items, by id.
+  Future<Map<String, ItemRow>> itemRows() async => {
+    for (final i in await _db.select(_db.items).get()) i.id: i,
+  };
+
+  static const _patterns = {
+    SchedulePattern.dailyTimes: 'daily_times',
+    SchedulePattern.everyNHours: 'every_n_hours',
+    SchedulePattern.weekly: 'weekly',
+    SchedulePattern.everyNDays: 'every_n_days',
+    SchedulePattern.asNeeded: 'as_needed',
+  };
+
+  SchedulesCompanion _scheduleRow(Schedule s) => SchedulesCompanion.insert(
+    id: newId(),
+    itemId: s.itemId,
+    version: s.version,
+    pattern: _patterns[s.pattern]!,
+    lockedPattern: s.lockedPattern,
+    times: jsonEncode([for (final t in s.times) t.toString()]),
+    intervalHours: Value(s.intervalHours),
+    daysOfWeek: Value(jsonEncode(s.daysOfWeek.toList()..sort())),
+    everyNDays: Value(s.everyNDays),
+    anchorDate: Value(s.anchorDate?.toString()),
+    asNeededMinIntervalHours: Value(s.asNeededMinIntervalHours),
+    asNeededMaxPerDay: Value(s.asNeededMaxPerDay),
+    timeZone: s.timeZone,
+    effectiveFrom: s.effectiveFrom,
+  );
+
+  Schedule _schedule(ScheduleRow r) => Schedule(
+    itemId: r.itemId,
+    version: r.version,
+    pattern: _patterns.entries.firstWhere((e) => e.value == r.pattern).key,
+    timeZone: r.timeZone,
+    effectiveFrom: r.effectiveFrom.toUtc(),
+    lockedPattern: r.lockedPattern,
+    times: [
+      for (final t in jsonDecode(r.times) as List) LocalTime.parse(t as String),
+    ],
+    intervalHours: r.intervalHours,
+    daysOfWeek: {for (final d in jsonDecode(r.daysOfWeek) as List) d as int},
+    everyNDays: r.everyNDays,
+    anchorDate: r.anchorDate == null ? null : LocalDate.parse(r.anchorDate!),
+    asNeededMinIntervalHours: r.asNeededMinIntervalHours,
+    asNeededMaxPerDay: r.asNeededMaxPerDay,
+  );
+}

@@ -1,15 +1,180 @@
 {
   "@@locale": "en",
   "appTitle": "Dose Companion",
-  "@appTitle": {"description": "App name shown in the title bar."},
-  "placeholderHeading": "Today",
-  "@placeholderHeading": {"description": "Heading of the placeholder Today screen."},
-  "placeholderBody": "Your medications will appear here.",
-  "@placeholderBody": {"description": "Body text on the placeholder screen before any medication exists."},
+  "@appTitle": {
+    "description": "App name shown in the title bar."
+  },
   "languageButton": "Language",
-  "@languageButton": {"description": "Button that opens the language picker."},
+  "@languageButton": {
+    "description": "Button that opens the language picker."
+  },
   "languageSheetTitle": "Choose a language",
-  "@languageSheetTitle": {"description": "Title of the language picker."},
+  "@languageSheetTitle": {
+    "description": "Title of the language picker."
+  },
   "notMedicalAdvice": "Dose Companion is a reminder and record-keeping aid. It is not medical advice.",
-  "@notMedicalAdvice": {"description": "Required disclaimer (spec 18.3)."}
+  "@notMedicalAdvice": {
+    "description": "Required disclaimer (spec 18.3)."
+  },
+  "todayTitle": "Today",
+  "@todayTitle": {
+    "description": "Heading of the Today screen."
+  },
+  "todayEmpty": "No medications yet. Add one to start getting reminders.",
+  "@todayEmpty": {
+    "description": "Today screen when nothing is scheduled."
+  },
+  "todayNothingToday": "Nothing scheduled for today.",
+  "@todayNothingToday": {
+    "description": "Today screen when items exist but none are due today."
+  },
+  "addMedication": "Add medication",
+  "@addMedication": {
+    "description": "Button and screen title for adding a medication."
+  },
+  "statusDue": "Due",
+  "@statusDue": {
+    "description": "Slot status: not yet taken, window still open."
+  },
+  "statusTakenAt": "Taken at {time}",
+  "@statusTakenAt": {
+    "description": "Slot status with the time it was taken.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "statusMissed": "Missed",
+  "@statusMissed": {
+    "description": "Slot status: window closed without a record."
+  },
+  "statusSkipped": "Skipped",
+  "@statusSkipped": {
+    "description": "Slot status: intentionally skipped."
+  },
+  "statusUnsure": "Not sure",
+  "@statusUnsure": {
+    "description": "Slot status: person was unsure."
+  },
+  "twoDevices": "Recorded on two devices",
+  "@twoDevices": {
+    "description": "Flag when two devices recorded the same dose."
+  },
+  "takenButton": "Taken",
+  "@takenButton": {
+    "description": "Button to record a dose as taken."
+  },
+  "skipButton": "Skip",
+  "@skipButton": {
+    "description": "Button to skip a dose on purpose."
+  },
+  "undoButton": "Undo",
+  "@undoButton": {
+    "description": "Button to undo a taken record."
+  },
+  "earlyTitle": "Take it early?",
+  "@earlyTitle": {
+    "description": "Dialog title when taking ahead of schedule."
+  },
+  "earlyBody": "This dose is scheduled for {time}. Record it as taken now?",
+  "@earlyBody": {
+    "description": "Dialog body when taking ahead of schedule.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "recentTitle": "Taken recently",
+  "@recentTitle": {
+    "description": "Double-dose warning title."
+  },
+  "recentBody": "A dose of this medication was recorded at {time}. Taking another now may be too soon.",
+  "@recentBody": {
+    "description": "Double-dose warning body. Never suggests taking another dose.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "alreadyRecorded": "This dose is already recorded as taken at {time}.",
+  "@alreadyRecorded": {
+    "description": "Shown when Taken is tapped on a taken dose.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "recordAnyway": "Record anyway",
+  "@recordAnyway": {
+    "description": "Button: proceed despite warning."
+  },
+  "recordNow": "Yes, record it",
+  "@recordNow": {
+    "description": "Button: confirm early record."
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Cancel button."
+  },
+  "ok": "OK",
+  "@ok": {
+    "description": "OK button."
+  },
+  "nameLabel": "Medication name",
+  "@nameLabel": {
+    "description": "Field label."
+  },
+  "nameRequired": "Enter a name.",
+  "@nameRequired": {
+    "description": "Validation message."
+  },
+  "strengthLabel": "Strength (optional)",
+  "@strengthLabel": {
+    "description": "Field label."
+  },
+  "strengthHint": "For example 10 mg",
+  "@strengthHint": {
+    "description": "Field hint."
+  },
+  "timesLabel": "Reminder times",
+  "@timesLabel": {
+    "description": "Section label."
+  },
+  "addTime": "Add a time",
+  "@addTime": {
+    "description": "Button."
+  },
+  "removeTime": "Remove {time}",
+  "@removeTime": {
+    "description": "Accessibility label for removing a time.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "timeExists": "That time is already in the list.",
+  "@timeExists": {
+    "description": "Validation message."
+  },
+  "tooManyTimes": "At most 8 times a day.",
+  "@tooManyTimes": {
+    "description": "Validation message."
+  },
+  "needOneTime": "Add at least one time.",
+  "@needOneTime": {
+    "description": "Validation message."
+  },
+  "save": "Save",
+  "@save": {
+    "description": "Save button."
+  },
+  "meName": "Me",
+  "@meName": {
+    "description": "Default name for the person using this phone."
+  }
 }
