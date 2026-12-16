@@ -66,7 +66,33 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - name: Use Maven Central mirror and cache Gradle
+        run: mkdir -p ~/.gradle/init.d && cp .github/gradle/maven-mirror.init.gradle ~/.gradle/init.d/
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
       - run: flutter build apk --debug
+      - name: Release build signed with a throwaway key
+        # Exercises the release signing path used by distribution, with a key
+        # made on the runner and discarded afterwards.
+        run: |
+          DC_SIGNING_DIR="$RUNNER_TEMP/sig" DC_NONINTERACTIVE=1 bash tool/make_signing_key.sh
+          export DC_KEYSTORE_PATH="$RUNNER_TEMP/sig/release.p12"
+          export DC_KEYSTORE_PASSWORD="$(cat "$RUNNER_TEMP/sig/password.txt")"
+          flutter build apk --release
+          # minSdk 26 APKs use v2+ signatures only, which keytool cannot read; use apksigner.
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          want=$(keytool -list -keystore "$DC_KEYSTORE_PATH" -storepass "$DC_KEYSTORE_PASSWORD" | grep -o 'SHA-256): .*' | cut -d' ' -f2 | tr -d ':' | tr 'A-F' 'a-f')
+          echo "using $apksigner"
+          "$apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk 2>&1 | tee "$RUNNER_TEMP/certs.txt"
+          got=$(grep -i 'SHA-256 digest' "$RUNNER_TEMP/certs.txt" | head -1 | awk '{print $NF}' | tr 'A-F' 'a-f')
+          echo "key: $want"; echo "apk: $got"
+          test -n "$want" && test "$want" = "$got"
+          rm -rf "$RUNNER_TEMP/sig"
       - uses: actions/upload-artifact@v7
         with:
           name: dose-companion-debug-apk

@@ -1,0 +1,18 @@
+// CI only: try Google's public mirror of Maven Central first. Maven Central
+// rate-limits GitHub runners (HTTP 429), which broke Android builds. Anything
+// the mirror lacks still falls through to the normal repositories.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+beforeSettings { settings ->
+    // Declaring any plugin repository drops Gradle's implicit default (the
+    // Plugin Portal), so it is added back explicitly after the mirror.
+    settings.pluginManagement.repositories {
+        maven { url = mirror }
+        gradlePluginPortal()
+    }
+    // Added at settings level, not per project: Flutter's Gradle build
+    // prefers settings repositories and rejects project-level ones.
+    settings.dependencyResolutionManagement.repositories {
+        maven { url = mirror }
+    }
+}
