@@ -26,7 +26,7 @@ openssl pkcs12 -export -inkey key.pem -in cert.pem -name upload \
   -keypbe AES-256-CBC -certpbe AES-256-CBC \
   -out release.p12 -passout "pass:$password"
 rm -f key.pem cert.pem
-printf '%s\n' "$password" > password.txt
+printf '%s' "$password" > password.txt
 base64 < release.p12 | tr -d '\n' > release.p12.base64.txt
 chmod 600 release.p12 password.txt release.p12.base64.txt
 

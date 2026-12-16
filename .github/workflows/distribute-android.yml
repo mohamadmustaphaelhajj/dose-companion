@@ -70,9 +70,20 @@ jobs:
         run: |
           echo "$KS" | base64 -d > "$RUNNER_TEMP/release.p12"
           echo "DC_KEYSTORE_PATH=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
-      - name: Build release APK
+      - name: Check the signing key opens
         env:
-          DC_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          # A pasted secret can carry a trailing newline or spaces; the
+          # generated password is hex, so strip all whitespace.
+          pw=$(printf '%s' "$PW" | tr -d '[:space:]')
+          echo "::add-mask::$pw"
+          echo "DC_KEYSTORE_PASSWORD=$pw" >> "$GITHUB_ENV"
+          if ! keytool -list -storetype pkcs12 -keystore "$DC_KEYSTORE_PATH" -storepass "$pw" > /dev/null; then
+            echo "::error::The signing key does not open with ANDROID_KEYSTORE_PASSWORD. Re-run tool/make_signing_key.sh's paste steps (see docs/distribution.md)."
+            exit 1
+          fi
+      - name: Build release APK
         run: flutter build apk --release --build-number=${{ github.run_number }}
       - uses: actions/setup-node@v7
         with:
