@@ -99,3 +99,6 @@ The sections above are the pilot's decisions, carried forward for context. Entri
 | 2026-12-16 | C3: name fuzziness at most 1 character for names of 6+ letters; aliases explicit and user-confirmed; strength always exact | Owner |
 | 2026-12-16 | C4: keep the pilot's per-field multi-frame evidence model; hit count configurable 2–3, default set from device measurements | Owner |
 | 2026-12-16 | Strength amounts are compared as normalized decimal strings, never floating point; a leading-dot amount (".5 mg") is rejected as unknown | A lost leading digit must never become a value |
+| 2026-12-16 | Locked daily patterns allow anchors no closer than half the even spacing (twice daily: 6 h, three times: 4 h, four times: 3 h); every-N-hours requires N to divide 24 | Spec 6.8 asks for a minimum spacing but gives no number; adjustable later |
+| 2026-12-16 | Slot key `item|v<version>|<date>|<time>|<repeat>`; schedule versions cover slots from their effective instant to the next version's | Spec 5.1 |
+| 2026-12-16 | Time zones via the pure-Dart `timezone` package (IANA database bundled) | Keeps the domain package Flutter-free |

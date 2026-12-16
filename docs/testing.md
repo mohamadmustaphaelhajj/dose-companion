@@ -15,6 +15,7 @@ CI runs the same on every push, plus gitleaks and an Android debug build.
 | Date | What ran | Result | Where |
 | --- | --- | --- | --- |
 | 2026-12-16 | Domain: reminder policy (13 ported checks) and strength normalization/traps | 44 passed | Cloud container, Dart 3.14 |
+| 2026-12-16 | Domain: schedules (daily, every N hours/days, weekly, as-needed), DST gap/overlap, versions, locked spacing, windows, status derivation, record checks, offline conflicts, double-dose guard | 104 passed in total | Cloud container, Dart 3.14 |
 | 2026-12-16 | App: language switching EN/FR/AR, RTL, 200% text scale, device-language default | 5 passed | Cloud container, Flutter 3.50.3 |
 
 Not yet tested: anything on a phone. Device and manual acceptance checks start with the first installable builds.
