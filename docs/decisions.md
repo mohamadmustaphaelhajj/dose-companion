@@ -102,3 +102,5 @@ The sections above are the pilot's decisions, carried forward for context. Entri
 | 2026-12-16 | Locked daily patterns allow anchors no closer than half the even spacing (twice daily: 6 h, three times: 4 h, four times: 3 h); every-N-hours requires N to divide 24 | Spec 6.8 asks for a minimum spacing but gives no number; adjustable later |
 | 2026-12-16 | Slot key `item|v<version>|<date>|<time>|<repeat>`; schedule versions cover slots from their effective instant to the next version's | Spec 5.1 |
 | 2026-12-16 | Time zones via the pure-Dart `timezone` package (IANA database bundled) | Keeps the domain package Flutter-free |
+| 2026-12-16 | Local DB: Drift on SQLite via `drift_flutter`. Journal is append-only (UPDATE/DELETE triggers abort); items cannot be deleted. One effective take per slot is enforced by an `active_takes` table keyed by slot; local takes are refused there, remote takes from another device are journaled alongside | Spec 5.3, 6.4, decision 4 |
+| 2026-12-16 | Database encryption (SQLCipher vs OS file protection) deferred until Phase 0 benchmarks on the parents' phones | Spec 18.2 asks to document the choice; measured cost first |
