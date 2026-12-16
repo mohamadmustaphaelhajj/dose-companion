@@ -18,7 +18,6 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.dosecompanion.dose_companion"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -32,11 +31,28 @@ android {
         versionName = flutter.versionName
     }
 
+    // Release signing comes from environment variables set by CI from GitHub
+    // secrets. Nothing secret is stored in the repo. Without them, release
+    // builds fall back to the debug key so local `flutter run --release` works.
+    val releaseKeystore = System.getenv("DC_KEYSTORE_PATH")
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                // PKCS12 key made by tool/make_signing_key.sh: one password, alias "upload".
+                storeType = "pkcs12"
+                storePassword = System.getenv("DC_KEYSTORE_PASSWORD")
+                keyAlias = "upload"
+                keyPassword = System.getenv("DC_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(
+                if (releaseKeystore != null) "release" else "debug",
+            )
         }
     }
 }
