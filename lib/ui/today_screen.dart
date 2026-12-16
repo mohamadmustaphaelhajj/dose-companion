@@ -1,0 +1,265 @@
+import 'package:domain/domain.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../app/providers.dart';
+import '../app/today.dart';
+import '../l10n/generated/app_localizations.dart';
+import 'add_item_screen.dart';
+import 'language_sheet.dart';
+
+/// Today's doses in time order (spec 6.5), with large Taken buttons.
+class TodayScreen extends ConsumerWidget {
+  const TodayScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final today = ref.watch(todayProvider);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.todayTitle),
+        actions: [
+          IconButton(
+            key: const Key('languageButton'),
+            tooltip: l10n.languageButton,
+            icon: const Icon(Icons.language),
+            onPressed: () => showLanguageSheet(context, ref),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('addMedication'),
+        onPressed: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const AddItemScreen())),
+        icon: const Icon(Icons.add),
+        label: Text(l10n.addMedication),
+      ),
+      body: today.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('$e')),
+        data: (entries) => _TodayList(entries: entries),
+      ),
+    );
+  }
+}
+
+class _TodayList extends ConsumerWidget {
+  const _TodayList({required this.entries});
+  final List<TodayEntry> entries;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 96),
+      children: [
+        if (entries.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 32),
+            child: Text(
+              l10n.todayEmpty,
+              key: const Key('todayEmpty'),
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
+        for (final entry in entries) _DoseCard(entry: entry),
+        const SizedBox(height: 24),
+        Text(l10n.notMedicalAdvice, style: theme.textTheme.bodySmall),
+      ],
+    );
+  }
+}
+
+String formatInstant(BuildContext context, DateTime instant) =>
+    MaterialLocalizations.of(context)
+        .formatTimeOfDay(TimeOfDay.fromDateTime(instant.toLocal()));
+
+String formatLocalTime(BuildContext context, LocalTime t) =>
+    MaterialLocalizations.of(context)
+        .formatTimeOfDay(TimeOfDay(hour: t.hour, minute: t.minute));
+
+class _DoseCard extends ConsumerWidget {
+  const _DoseCard({required this.entry});
+  final TodayEntry entry;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final state = entry.state;
+    final status = switch (state.status) {
+      DoseStatus.pending => l10n.statusDue,
+      DoseStatus.taken => l10n.statusTakenAt(
+        formatInstant(context, state.takenAt!),
+      ),
+      DoseStatus.missed => l10n.statusMissed,
+      DoseStatus.skipped => l10n.statusSkipped,
+      DoseStatus.unsure => l10n.statusUnsure,
+    };
+    final taken = state.status == DoseStatus.taken;
+    return Card(
+      key: Key('dose-${entry.slot.key}'),
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              formatLocalTime(context, entry.slot.time),
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(entry.item.displayName, style: theme.textTheme.headlineSmall),
+            if (entry.item.strengthText != null)
+              Text(entry.item.strengthText!, style: theme.textTheme.bodyLarge),
+            const SizedBox(height: 8),
+            Text(status, style: theme.textTheme.titleMedium),
+            if (state.recordedOnTwoDevices)
+              Text(
+                l10n.twoDevices,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            const SizedBox(height: 12),
+            if (taken)
+              OutlinedButton(
+                key: const Key('undoButton'),
+                onPressed: () => _undo(context, ref),
+                child: Text(l10n.undoButton),
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton(
+                      key: const Key('takenButton'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(56),
+                      ),
+                      onPressed: () => _take(context, ref),
+                      child: Text(l10n.takenButton),
+                    ),
+                  ),
+                  if (state.status != DoseStatus.skipped) ...[
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton(
+                        key: const Key('skipButton'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(56),
+                        ),
+                        onPressed: () => _skip(ref),
+                        child: Text(l10n.skipButton),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _take(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final service = ref.read(todayServiceProvider);
+    final now = ref.read(clockProvider)();
+    final check = await service.checkTake(entry, now);
+    if (!context.mounted) return;
+    var confirmed = false;
+    switch (check) {
+      case TakeOk():
+        break;
+      case TakeAlreadyRecorded(:final takenAt):
+        await _info(
+          context,
+          l10n.alreadyRecorded(formatInstant(context, takenAt)),
+        );
+        return;
+      case TakeRecent(:final lastTakenAt):
+        confirmed = await _confirm(
+          context,
+          title: l10n.recentTitle,
+          body: l10n.recentBody(formatInstant(context, lastTakenAt)),
+          yes: l10n.recordAnyway,
+        );
+        if (!confirmed) return;
+      case TakeEarly(:final scheduledAt):
+        confirmed = await _confirm(
+          context,
+          title: l10n.earlyTitle,
+          body: l10n.earlyBody(formatInstant(context, scheduledAt)),
+          yes: l10n.recordNow,
+        );
+        if (!confirmed) return;
+    }
+    await service.recordTaken(entry, now, confirmed: confirmed);
+    ref.invalidate(todayProvider);
+  }
+
+  Future<void> _skip(WidgetRef ref) async {
+    await ref
+        .read(todayServiceProvider)
+        .recordSkipped(entry, ref.read(clockProvider)());
+    ref.invalidate(todayProvider);
+  }
+
+  Future<void> _undo(BuildContext context, WidgetRef ref) async {
+    await ref
+        .read(todayServiceProvider)
+        .undoTake(entry, ref.read(clockProvider)());
+    ref.invalidate(todayProvider);
+  }
+
+  static Future<bool> _confirm(
+    BuildContext context, {
+    required String title,
+    required String body,
+    required String yes,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            key: const Key('dialogCancel'),
+            onPressed: () => Navigator.of(c).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const Key('dialogConfirm'),
+            onPressed: () => Navigator.of(c).pop(true),
+            child: Text(yes),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
+  static Future<void> _info(BuildContext context, String body) {
+    final l10n = AppLocalizations.of(context);
+    return showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        content: Text(body),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(c).pop(),
+            child: Text(l10n.ok),
+          ),
+        ],
+      ),
+    );
+  }
+}

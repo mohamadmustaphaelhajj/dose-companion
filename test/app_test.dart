@@ -4,8 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'helpers.dart';
+
 Future<void> pumpApp(WidgetTester tester) async {
-  await tester.pumpWidget(const ProviderScope(child: DoseCompanionApp()));
+  final db = memoryDb();
+  addTearDown(db.close);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: testOverrides(db, TestClock(DateTime.utc(2026, 12, 16, 17))),
+      child: const DoseCompanionApp(),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 

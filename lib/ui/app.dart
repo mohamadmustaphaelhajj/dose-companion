@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/generated/app_localizations.dart';
 import 'locale.dart';
-import 'placeholder_screen.dart';
+import 'today_screen.dart';
 import 'theme.dart';
 
 class DoseCompanionApp extends ConsumerWidget {
@@ -18,7 +18,7 @@ class DoseCompanionApp extends ConsumerWidget {
       locale: ref.watch(localeProvider),
       supportedLocales: supportedAppLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      home: const PlaceholderScreen(),
+      home: const TodayScreen(),
     );
   }
 }

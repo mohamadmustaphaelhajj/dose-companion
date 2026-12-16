@@ -1,0 +1,167 @@
+import 'package:domain/domain.dart';
+
+import '../data/local/care_repository.dart';
+import '../data/local/database.dart';
+import '../data/local/dose_journal.dart';
+
+/// One row on the Today screen.
+final class TodayEntry {
+  const TodayEntry({
+    required this.slot,
+    required this.item,
+    required this.planned,
+    required this.state,
+  });
+  final DoseSlot slot;
+  final ItemRow item;
+  final PlannedItem planned;
+  final SlotState state;
+}
+
+/// What tapping "Taken" needs first.
+sealed class TakeCheck {
+  const TakeCheck();
+}
+
+/// Record straight away.
+final class TakeOk extends TakeCheck {
+  const TakeOk();
+}
+
+/// Ahead of the scheduled time: ask before recording (spec 5.2).
+final class TakeEarly extends TakeCheck {
+  const TakeEarly(this.scheduledAt);
+  final DateTime scheduledAt;
+}
+
+/// Already taken, or the last dose was recent: a calm warning that never
+/// blocks (decision 10).
+final class TakeRecent extends TakeCheck {
+  const TakeRecent(this.lastTakenAt);
+  final DateTime lastTakenAt;
+}
+
+/// This slot already has a take on this phone; a second one is refused.
+final class TakeAlreadyRecorded extends TakeCheck {
+  const TakeAlreadyRecorded(this.takenAt);
+  final DateTime takenAt;
+}
+
+/// Builds the Today list and records doses for this phone's patient.
+class TodayService {
+  TodayService(this._repo, this._journal);
+  final CareRepository _repo;
+  final DoseJournal _journal;
+
+  Future<List<TodayEntry>> entries(DateTime now) async {
+    final planned = await _repo.plannedItems();
+    final rows = await _repo.itemRows();
+    final result = <TodayEntry>[];
+    for (final (slot, item) in slotsForDay(planned, now)) {
+      final events = await _journal.eventsForSlot(slot.key);
+      result.add(
+        TodayEntry(
+          slot: slot,
+          item: rows[item.itemId]!,
+          planned: item,
+          state: SlotState.derive(
+            events,
+            now: now,
+            windowEnd: item.expiresAt(slot),
+          ),
+        ),
+      );
+    }
+    return result;
+  }
+
+  Future<TakeCheck> checkTake(TodayEntry entry, DateTime now) async {
+    if (entry.state.status == DoseStatus.taken) {
+      return TakeAlreadyRecorded(entry.state.takenAt!);
+    }
+    final warning = doubleDoseCheck(
+      currentSlot: entry.state,
+      schedule: entry.planned.versionOf(entry.slot),
+      lastTakenAt: await _journal.lastTakenAt(entry.slot.itemId),
+      now: now,
+    );
+    if (warning != null) return TakeRecent(warning.lastTakenAt);
+    if (now.isBefore(entry.slot.scheduledAt)) {
+      return TakeEarly(entry.slot.scheduledAt);
+    }
+    return const TakeOk();
+  }
+
+  /// Records a self-reported take. The person has already answered any
+  /// early or recent-dose question when [confirmed] is true.
+  Future<void> recordTaken(
+    TodayEntry entry,
+    DateTime now, {
+    bool confirmed = false,
+  }) async {
+    final refusal = checkNewRecord(
+      current: entry.state,
+      type: DoseEventType.taken,
+      scheduledAt: entry.slot.scheduledAt,
+      now: now,
+      explicitAction: true,
+      confirmedEarly: confirmed,
+    );
+    if (refusal == Refusal.alreadyTaken) {
+      throw DuplicateTakeException(entry.slot.key);
+    }
+    if (refusal != null) throw StateError('Refused: $refusal');
+    await _record(
+      entry,
+      now,
+      DoseEventType.taken,
+      evidence: EvidenceLevel.selfReported,
+      confirmedEarly: now.isBefore(entry.slot.scheduledAt),
+    );
+  }
+
+  /// Records an intentional skip.
+  Future<void> recordSkipped(TodayEntry entry, DateTime now) =>
+      _record(entry, now, DoseEventType.skippedIntentionally);
+
+  /// Reverses this slot's latest take with a new journal event.
+  Future<void> undoTake(TodayEntry entry, DateTime now) async {
+    final takes = entry.state.effectiveTakes;
+    if (takes.isEmpty) throw StateError('Nothing to undo.');
+    await _record(
+      entry,
+      now,
+      DoseEventType.undone,
+      undoesEventId: takes.last.id,
+    );
+  }
+
+  Future<void> _record(
+    TodayEntry entry,
+    DateTime now,
+    DoseEventType type, {
+    EvidenceLevel? evidence,
+    String? undoesEventId,
+    bool confirmedEarly = false,
+  }) async {
+    final patient = await _repo.patient();
+    if (patient == null) throw StateError('No patient on this phone.');
+    final utc = now.toUtc();
+    await _journal.recordLocal(
+      DoseEvent(
+        id: newId(),
+        slotKey: entry.slot.key,
+        itemId: entry.slot.itemId,
+        type: type,
+        occurredAt: utc,
+        recordedAt: utc,
+        deviceId: await _repo.deviceId(),
+        createdBy: patient.id,
+        evidence: evidence,
+        undoesEventId: undoesEventId,
+        confirmedEarly: confirmedEarly,
+      ),
+      patientId: patient.id,
+    );
+  }
+}

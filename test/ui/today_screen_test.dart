@@ -1,0 +1,110 @@
+import 'package:dose_companion/ui/app.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../helpers.dart';
+
+void main() {
+  late TestClock clock;
+
+  Future<void> pump(WidgetTester tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('en')];
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final db = memoryDb();
+    addTearDown(db.close);
+    // 2026-12-16 06:00 in Toronto.
+    clock = TestClock(DateTime.utc(2026, 12, 16, 11));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: testOverrides(db, clock),
+        child: const DoseCompanionApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> addMedication(WidgetTester tester, String name) async {
+    await tester.tap(find.byKey(const Key('addMedication')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('nameField')), name);
+    await tester.enterText(find.byKey(const Key('strengthField')), '10 mg');
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('saveButton')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('saveButton')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('empty state invites adding a medication', (tester) async {
+    await pump(tester);
+    expect(find.byKey(const Key('todayEmpty')), findsOneWidget);
+  });
+
+  testWidgets('a name is required', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const Key('addMedication')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('saveButton')));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a name.'), findsOneWidget);
+  });
+
+  testWidgets('add, take, undo', (tester) async {
+    await pump(tester);
+    await addMedication(tester, 'Fictionol');
+    expect(find.text('Fictionol'), findsOneWidget);
+    expect(find.text('10 mg'), findsOneWidget);
+    expect(find.text('Due'), findsOneWidget);
+
+    clock.now = DateTime.utc(2026, 12, 16, 13, 3); // 08:03 Toronto
+    await tester.tap(find.byKey(const Key('takenButton')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Taken at'), findsOneWidget);
+    expect(find.byKey(const Key('takenButton')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('undoButton')));
+    await tester.pumpAndSettle();
+    expect(find.text('Due'), findsOneWidget);
+  });
+
+  testWidgets('taking early asks, and cancel records nothing', (tester) async {
+    await pump(tester);
+    await addMedication(tester, 'Fictionol');
+    await tester.tap(find.byKey(const Key('takenButton')));
+    await tester.pumpAndSettle();
+    expect(find.text('Take it early?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('dialogCancel')));
+    await tester.pumpAndSettle();
+    expect(find.text('Due'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('takenButton')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('dialogConfirm')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Taken at'), findsOneWidget);
+  });
+
+  testWidgets('Arabic Today screen is right-to-left with a dose', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    await pump(tester);
+    await tester.tap(find.byKey(const Key('languageButton')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('locale-ar')));
+    await tester.pumpAndSettle();
+    await addMedication(tester, 'Fictionol');
+    expect(find.byKey(const Key('saveButton')), findsNothing);
+    await tester.scrollUntilVisible(find.text('أخذته'), 100);
+    expect(find.text('أخذته'), findsOneWidget);
+    expect(
+      Directionality.of(tester.element(find.text('Fictionol'))),
+      TextDirection.rtl,
+    );
+    expect(tester.takeException(), isNull);
+  });
+}

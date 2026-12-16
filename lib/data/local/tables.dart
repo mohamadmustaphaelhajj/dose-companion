@@ -179,3 +179,12 @@ class Outbox extends Table {
   @override
   Set<Column<Object>> get primaryKey => {eventId};
 }
+
+/// Small per-install values, such as this device's id.
+class LocalSettings extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {key};
+}
