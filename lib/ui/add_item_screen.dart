@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import '../app/family.dart' show OfflineException;
 import '../app/providers.dart';
 import '../scan/label_scanner.dart';
+import '../scan/live_label_reader.dart';
+import 'live_scan_screen.dart';
 import '../data/local/care_repository.dart';
 import '../data/local/database.dart' show ItemRow;
 import '../l10n/generated/app_localizations.dart';
@@ -492,13 +494,41 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     });
   }
 
+  /// The live camera first, filling in once two frames agree (spec 9.1
+  /// step 1); a single photo when asked for or when the camera can't start.
+  /// Null when the person goes back.
+  Future<String?> _readText() async {
+    LiveScanOutcome? outcome;
+    try {
+      final session = await ref
+          .read(liveLabelReaderProvider)
+          .open(front: false);
+      if (!mounted) {
+        await session.close();
+        return null;
+      }
+      outcome = await Navigator.of(context).push<LiveScanOutcome>(
+        MaterialPageRoute(
+          builder: (_) => LiveScanScreen(session: session, vitamin: _vitamin),
+        ),
+      );
+    } on CameraStartException {
+      outcome = const LiveScanPhoto();
+    }
+    return switch (outcome) {
+      null => null,
+      LiveScanText(:final text) => text,
+      LiveScanPhoto() => ref.read(labelScannerProvider).readLabel(),
+    };
+  }
+
   /// Reads a label. With [another], the photo is another side of the same
   /// bottle (wrapped text, spec 9.1 step 1): its text is read together with
   /// the earlier sides, and fields the person already has are kept.
   Future<void> _scan({bool another = false}) async {
     final String? text;
     try {
-      text = await ref.read(labelScannerProvider).readLabel();
+      text = await _readText();
     } on LabelReadException catch (e) {
       if (mounted) showReadFailure(context, e);
       return;

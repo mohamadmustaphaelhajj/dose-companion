@@ -994,5 +994,13 @@
         "type": "String"
       }
     }
+  },
+  "liveScanHold": "Hold the label flat in front of the camera, in good light. It fills in by itself.",
+  "@liveScanHold": {
+    "description": "Live setup scan: instruction"
+  },
+  "liveScanUse": "Use what you see now",
+  "@liveScanUse": {
+    "description": "Live setup scan: take the latest readable view without waiting"
   }
 }
