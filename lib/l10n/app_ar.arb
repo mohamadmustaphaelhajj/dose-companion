@@ -93,5 +93,9 @@
   "helpedRecord": "تسجيل كمأخوذ",
   "helpedRecordTitle": "تسجيل {item} كمأخوذ؟",
   "helpedRecordBody": "افعل ذلك فقط إذا أعطيته بنفسك، أو رأيت {name} يأخذه، أو أخبرك بذلك. سيظهر أنه مسجّل من قِبلك.",
-  "helpedAlreadyTaken": "هذه الجرعة مسجّلة كمأخوذة بالفعل."
+  "helpedAlreadyTaken": "هذه الجرعة مسجّلة كمأخوذة بالفعل.",
+  "helpedMedications": "الأدوية",
+  "helpedStop": "إيقاف",
+  "helpedStopTitle": "إيقاف {item}؟",
+  "helpedStopBody": "تتوقف التذكيرات على هاتف {name} عند تحديثه التالي. تبقى الجرعات السابقة في السجل."
 }

@@ -17,8 +17,17 @@ typedef DeviceHealthReport = ({
 
 /// Outcome of one sync run.
 final class SyncResult {
-  const SyncResult({this.uploaded = 0, this.merged = 0, this.error});
+  const SyncResult({
+    this.uploaded = 0,
+    this.merged = 0,
+    this.itemsChanged = false,
+    this.error,
+  });
   final int uploaded;
+
+  /// Medications or schedules arrived from the server (for example added by
+  /// a family member). Reminders need re-planning.
+  final bool itemsChanged;
 
   /// Events from other devices added to this phone's journal. When above
   /// zero, reminders need re-planning.
@@ -73,6 +82,7 @@ class SyncEngine {
   Future<SyncResult> _once(DateTime now, DeviceHealthReport? health) async {
     var uploaded = 0;
     var merged = 0;
+    var itemsChanged = false;
     try {
       final patient = await _db
           .select(_db.persons)
@@ -98,14 +108,56 @@ class SyncEngine {
         await _put(_nameKey, patient.displayName);
       }
 
-      // Items and schedules are few: push them all; the server keeps one row
-      // per id.
-      final items = await _db.select(_db.items).get();
-      if (items.isNotEmpty) {
-        await _remote.upsertItems([for (final i in items) _itemJson(i)]);
+      // Items and schedules are few. Pull first: medications a family
+      // member added, and archives, reach this phone. Then push what the
+      // server lacks.
+      final server = await _remote.itemsAndSchedules(patient.circleId);
+      final serverItems = {
+        for (final r in server['items']!) r['id']! as String: r,
+      };
+      final serverSchedules = {
+        for (final r in server['schedules']!) r['id']! as String,
+      };
+      var local = {for (final i in await _db.select(_db.items).get()) i.id: i};
+      for (final r in serverItems.values) {
+        final mine = local[r['id']];
+        if (mine == null) {
+          await _db.into(_db.items).insert(_itemFrom(r));
+          itemsChanged = true;
+        } else if (mine.archivedAt == null && r['archived_at'] != null) {
+          await (_db.update(
+            _db.items,
+          )..where((i) => i.id.equals(mine.id))).write(
+            ItemsCompanion(
+              archivedAt: Value(DateTime.parse(r['archived_at']! as String)),
+            ),
+          );
+          itemsChanged = true;
+        }
       }
-      final circleOf = {for (final i in items) i.id: i.circleId};
-      final schedules = await _db.select(_db.schedules).get();
+      final localScheduleIds = {
+        for (final s in await _db.select(_db.schedules).get()) s.id,
+      };
+      for (final r in server['schedules']!) {
+        if (localScheduleIds.contains(r['id'])) continue;
+        await _db.into(_db.schedules).insert(_scheduleFrom(r));
+        itemsChanged = true;
+      }
+      local = {for (final i in await _db.select(_db.items).get()) i.id: i};
+
+      final toPush = [
+        for (final i in local.values)
+          if (!serverItems.containsKey(i.id) ||
+              (i.archivedAt != null &&
+                  serverItems[i.id]!['archived_at'] == null))
+            _itemJson(i),
+      ];
+      if (toPush.isNotEmpty) await _remote.upsertItems(toPush);
+      final circleOf = {for (final i in local.values) i.id: i.circleId};
+      final schedules = [
+        for (final s in await _db.select(_db.schedules).get())
+          if (!serverSchedules.contains(s.id)) s,
+      ];
       if (schedules.isNotEmpty) {
         await _remote.insertSchedules([
           for (final s in schedules) _scheduleJson(s, circleOf[s.itemId]!),
@@ -135,9 +187,18 @@ class SyncEngine {
         });
       }
       await _put(lastSyncedKey, now.toUtc().toIso8601String());
-      return SyncResult(uploaded: uploaded, merged: merged);
+      return SyncResult(
+        uploaded: uploaded,
+        merged: merged,
+        itemsChanged: itemsChanged,
+      );
     } catch (e) {
-      return SyncResult(uploaded: uploaded, merged: merged, error: e);
+      return SyncResult(
+        uploaded: uploaded,
+        merged: merged,
+        itemsChanged: itemsChanged,
+        error: e,
+      );
     }
   }
 
@@ -182,6 +243,58 @@ class SyncEngine {
       );
 
   static String _utc(DateTime t) => t.toUtc().toIso8601String();
+
+  static DateTime? _time(Object? v) =>
+      v == null ? null : DateTime.parse(v as String).toUtc();
+
+  static ItemsCompanion _itemFrom(Map<String, Object?> r) =>
+      ItemsCompanion.insert(
+        id: r['id']! as String,
+        circleId: r['circle_id']! as String,
+        patientId: r['patient_id']! as String,
+        kind: r['kind']! as String,
+        displayName: r['display_name']! as String,
+        strengthText: Value(r['strength_text'] as String?),
+        strengthValue: Value(r['strength_value']?.toString()),
+        strengthUnit: Value(r['strength_unit'] as String?),
+        form: Value(r['form'] as String?),
+        quantityPerDoseText: Value(r['quantity_per_dose_text'] as String?),
+        directionsText: Value(r['directions_text'] as String?),
+        din: Value(r['din'] as String?),
+        aliases: Value(jsonEncode(r['aliases'] ?? const [])),
+        verificationMethod: r['verification_method']! as String,
+        verificationParams: Value(
+          jsonEncode(r['verification_params'] ?? const {}),
+        ),
+        source: r['source']! as String,
+        priority: r['priority']! as String,
+        archivedAt: Value(_time(r['archived_at'])),
+        createdAt: _time(r['created_at'])!,
+        createdZone: r['created_zone']! as String,
+      );
+
+  static SchedulesCompanion _scheduleFrom(Map<String, Object?> r) =>
+      SchedulesCompanion.insert(
+        id: r['id']! as String,
+        itemId: r['item_id']! as String,
+        version: r['version']! as int,
+        pattern: r['pattern']! as String,
+        lockedPattern: r['locked_pattern']! as bool,
+        times: jsonEncode([
+          for (final t in (r['times'] as List? ?? const []))
+            (t as String).substring(0, 5),
+        ]),
+        intervalHours: Value(r['interval_hours'] as int?),
+        daysOfWeek: Value(jsonEncode(r['days_of_week'] ?? const [])),
+        everyNDays: Value(r['every_n_days'] as int?),
+        anchorDate: Value(r['anchor_date'] as String?),
+        asNeededMinIntervalHours: Value(
+          (r['as_needed_min_interval_hours'] as num?)?.toDouble(),
+        ),
+        asNeededMaxPerDay: Value(r['as_needed_max_per_day'] as int?),
+        timeZone: r['time_zone']! as String,
+        effectiveFrom: _time(r['effective_from'])!,
+      );
 
   static Map<String, Object?> _itemJson(ItemRow i) => {
     'id': i.id,

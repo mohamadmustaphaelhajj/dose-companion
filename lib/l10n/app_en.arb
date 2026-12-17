@@ -420,5 +420,31 @@
   "helpedAlreadyTaken": "This dose is already recorded as taken.",
   "@helpedAlreadyTaken": {
     "description": "Caregiver records a dose: helpedAlreadyTaken"
+  },
+  "helpedMedications": "Medications",
+  "@helpedMedications": {
+    "description": "Caregiver manages medications: helpedMedications"
+  },
+  "helpedStop": "Stop",
+  "@helpedStop": {
+    "description": "Caregiver manages medications: helpedStop"
+  },
+  "helpedStopTitle": "Stop {item}?",
+  "@helpedStopTitle": {
+    "description": "Caregiver manages medications: helpedStopTitle",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "helpedStopBody": "Reminders for it end on {name}’s phone after its next update. Past doses stay in the history.",
+  "@helpedStopBody": {
+    "description": "Caregiver manages medications: helpedStopBody",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

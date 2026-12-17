@@ -15,6 +15,14 @@ abstract interface class RemoteApi {
     required String timeZone,
   });
 
+  /// The circle's `items` and `schedules` rows.
+  Future<Map<String, List<Map<String, Object?>>>> itemsAndSchedules(
+    String circleId,
+  );
+
+  /// Archives an item: no new doses from [at]; history stays.
+  Future<void> archiveItem(String itemId, DateTime at);
+
   /// Creates or updates items (archive is an update).
   Future<void> upsertItems(List<Map<String, Object?>> rows);
 

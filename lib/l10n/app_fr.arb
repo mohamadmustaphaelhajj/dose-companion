@@ -93,5 +93,9 @@
   "helpedRecord": "Marquer pris",
   "helpedRecordTitle": "Enregistrer {item} comme pris ?",
   "helpedRecordBody": "Faites-le seulement si vous l’avez donné, si vous avez vu {name} le prendre ou si on vous l’a dit. Il sera indiqué comme enregistré par vous.",
-  "helpedAlreadyTaken": "Cette prise est déjà enregistrée."
+  "helpedAlreadyTaken": "Cette prise est déjà enregistrée.",
+  "helpedMedications": "Médicaments",
+  "helpedStop": "Arrêter",
+  "helpedStopTitle": "Arrêter {item} ?",
+  "helpedStopBody": "Les rappels s’arrêtent sur le téléphone de {name} à sa prochaine mise à jour. Les prises passées restent dans l’historique."
 }

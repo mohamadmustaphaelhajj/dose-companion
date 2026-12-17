@@ -130,7 +130,12 @@ void main() {
       String? reportedAt,
     }) => {
       'persons': [
-        {'id': 'mom', 'role': 'patient', 'display_name': 'Mom'},
+        {
+          'id': 'mom',
+          'role': 'patient',
+          'display_name': 'Mom',
+          'time_zone': testZone,
+        },
         {
           'id': 'sam',
           'role': 'caregiver',
@@ -266,6 +271,43 @@ void main() {
       expect(row['created_by'], 'sam');
       expect(row['patient_id'], 'mom');
       expect(row['slot_key'], 'item-1|v1|2026-12-16|08:00|0');
+    });
+
+    testWidgets('add a medication for them, and stop one', (tester) async {
+      remote.helpedCircles.add(circle);
+      remote.snapshots[circle] = snapshot();
+      await openFamily(tester);
+      await tester.tap(find.byKey(Key('helped-$circle')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('med-item-1')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('helpedAddMedication')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('nameField')), 'Fictiomab');
+      await tester.enterText(find.byKey(const Key('strengthField')), '5 mg');
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('saveButton')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.byKey(const Key('saveButton')));
+      await tester.pumpAndSettle();
+      final item = remote.items.values.single;
+      expect(item['display_name'], 'Fictiomab');
+      expect(item['patient_id'], 'mom');
+      expect(item['created_zone'], testZone);
+      final sched = remote.schedules.values.single;
+      expect(sched['item_id'], item['id']);
+      expect(sched['times'], ['08:00']);
+      expect(sched['time_zone'], testZone);
+
+      await tester.tap(find.byKey(const Key('stop-item-1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Stop Fictionol?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('dialogConfirm')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('med-item-1')), findsNothing);
+      expect(find.text('Due'), findsNothing);
     });
   });
 }

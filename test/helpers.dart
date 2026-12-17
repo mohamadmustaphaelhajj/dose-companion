@@ -141,6 +141,34 @@ class FakeRemote implements RemoteApi {
   }
 
   @override
+  Future<Map<String, List<Map<String, Object?>>>> itemsAndSchedules(
+    String circleId,
+  ) async {
+    _check();
+    return {
+      'items': [
+        for (final i in items.values)
+          if (i['circle_id'] == circleId) i,
+      ],
+      'schedules': [
+        for (final s in schedules.values)
+          if (s['circle_id'] == circleId) s,
+      ],
+    };
+  }
+
+  @override
+  Future<void> archiveItem(String itemId, DateTime at) async {
+    _check();
+    for (final snap in snapshots.values) {
+      for (final i in snap['items']!) {
+        if (i['id'] == itemId) i['archived_at'] = at.toIso8601String();
+      }
+    }
+    items[itemId] = {...?items[itemId], 'archived_at': at.toIso8601String()};
+  }
+
+  @override
   Future<void> upsertItems(List<Map<String, Object?>> rows) async {
     _check();
     for (final r in rows) {
