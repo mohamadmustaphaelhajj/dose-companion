@@ -1,7 +1,8 @@
 # Test builds without a cable (Android)
 
-Every merge to `main` builds a signed release APK and sends it through
-Firebase App Distribution to the tester group `family`. Testers get an email
+Every night at 3 AM Toronto time, if `main` changed in the last 24 hours, CI
+builds a signed release APK and sends it through Firebase App Distribution to
+the tester group `family` (at most one email a day). Testers get an email
 and install or update with the Firebase App Tester app. A build can also be
 sent by hand: Actions > "Distribute Android test build" > Run workflow.
 
