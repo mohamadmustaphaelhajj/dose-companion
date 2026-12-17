@@ -216,6 +216,67 @@ void main() {
     expect(meds.map((m) => m.$1.displayName), ['Fictionol']);
   });
 
+  test('a label-locked schedule keeps its doses and spacing', () async {
+    final id = await repo.addItem(
+      const NewItem(
+        displayName: 'Fictionol',
+        strengthText: '10 mg',
+        times: [LocalTime(8, 0), LocalTime(20, 0)],
+        lockedPattern: true,
+      ),
+      patient: patient,
+      now: toronto(6),
+    );
+    // Moving within the spacing keeps the lock.
+    await service.changeTimes(id, const [
+      LocalTime(9, 0),
+      LocalTime(21, 0),
+    ], toronto(7));
+    var latest = (await repo.plannedItems()).single.versions.last;
+    expect(latest.lockedPattern, isTrue);
+    expect(latest.times, const [LocalTime(9, 0), LocalTime(21, 0)]);
+    // Adding a dose or squeezing them together is refused.
+    expect(
+      () => service.changeTimes(id, const [LocalTime(9, 0)], toronto(7, 1)),
+      throwsArgumentError,
+    );
+    expect(
+      () => service.changeTimes(id, const [
+        LocalTime(9, 0),
+        LocalTime(11, 0),
+      ], toronto(7, 1)),
+      throwsArgumentError,
+    );
+    latest = (await repo.plannedItems()).single.versions.last;
+    expect(latest.version, 2);
+  });
+
+  test('every 8 hours from a label keeps its interval', () async {
+    final id = await repo.addItem(
+      NewItem(
+        displayName: 'Fictimycin',
+        times: Schedule.everyNHoursTimes(const LocalTime(8, 0), 8),
+        repeat: const Repeat.everyNHours(8),
+        lockedPattern: true,
+      ),
+      patient: patient,
+      now: toronto(6),
+    );
+    await service.changeTimes(
+      id,
+      Schedule.everyNHoursTimes(const LocalTime(7, 0), 8),
+      toronto(7),
+    );
+    final latest = (await repo.plannedItems()).single.versions.last;
+    expect(latest.pattern, SchedulePattern.everyNHours);
+    expect(latest.intervalHours, 8);
+    expect(latest.times, const [
+      LocalTime(7, 0),
+      LocalTime(15, 0),
+      LocalTime(23, 0),
+    ]);
+  });
+
   test('changing times before any dose today applies now', () async {
     await addFictionol();
     final id = (await service.medications(toronto(7))).single.$1.id;

@@ -80,7 +80,7 @@ class MedicationsScreen extends ConsumerWidget {
                                       await Navigator.of(context).push(
                                         MaterialPageRoute<void>(
                                           builder: (_) => AddItemScreen(
-                                            editing: (item, schedule.times),
+                                            editing: (item, schedule),
                                           ),
                                         ),
                                       );
@@ -144,7 +144,7 @@ class MedicationsScreen extends ConsumerWidget {
   }
 }
 
-/// "Every day", "Mon, Wed, Fri" or "Every 3 days".
+/// "Every day", "Mon, Wed, Fri", "Every 3 days" or "Every 8 hours".
 String describeDays(BuildContext context, Schedule schedule) {
   final l10n = AppLocalizations.of(context);
   final locale = Localizations.localeOf(context).toLanguageTag();
@@ -154,6 +154,9 @@ String describeDays(BuildContext context, Schedule schedule) {
         weekdayName(locale, d),
     ].join(', '),
     SchedulePattern.everyNDays => l10n.repeatEveryN(schedule.everyNDays!),
+    SchedulePattern.everyNHours => l10n.lockedEveryHours(
+      schedule.intervalHours!,
+    ),
     SchedulePattern.asNeeded => l10n.repeatAsNeeded,
     _ => l10n.repeatDaily,
   };

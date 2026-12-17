@@ -29,6 +29,17 @@ final class Repeat {
     : pattern = SchedulePattern.dailyTimes,
       daysOfWeek = const {},
       everyNDays = null,
+      intervalHours = null,
+      minHoursApart = null,
+      maxPerDay = null;
+
+  /// Every [hours] hours around the clock, from a first time (labels such as
+  /// "every 8 hours"). [hours] must divide 24.
+  const Repeat.everyNHours(int hours)
+    : pattern = SchedulePattern.everyNHours,
+      daysOfWeek = const {},
+      everyNDays = null,
+      intervalHours = hours,
       minHoursApart = null,
       maxPerDay = null;
 
@@ -36,6 +47,7 @@ final class Repeat {
   const Repeat.weekdays(this.daysOfWeek)
     : pattern = SchedulePattern.weekly,
       everyNDays = null,
+      intervalHours = null,
       minHoursApart = null,
       maxPerDay = null;
 
@@ -43,6 +55,7 @@ final class Repeat {
     : pattern = SchedulePattern.everyNDays,
       daysOfWeek = const {},
       everyNDays = n,
+      intervalHours = null,
       minHoursApart = null,
       maxPerDay = null;
 
@@ -51,11 +64,13 @@ final class Repeat {
   const Repeat.asNeeded({this.minHoursApart, this.maxPerDay})
     : pattern = SchedulePattern.asNeeded,
       daysOfWeek = const {},
-      everyNDays = null;
+      everyNDays = null,
+      intervalHours = null;
 
   final SchedulePattern pattern;
   final Set<int> daysOfWeek;
   final int? everyNDays;
+  final int? intervalHours;
   final int? minHoursApart;
   final int? maxPerDay;
 
@@ -67,6 +82,7 @@ final class Repeat {
     required String timeZone,
     required DateTime now,
     required List<LocalTime> times,
+    bool locked = false,
   }) {
     LocalDate? anchor;
     if (pattern == SchedulePattern.everyNDays) {
@@ -82,7 +98,9 @@ final class Repeat {
       pattern: pattern,
       timeZone: timeZone,
       effectiveFrom: now.toUtc(),
+      lockedPattern: locked,
       times: times,
+      intervalHours: intervalHours,
       daysOfWeek: daysOfWeek,
       everyNDays: everyNDays,
       anchorDate: anchor,
@@ -104,6 +122,7 @@ final class NewItem {
     this.priority = Priority.normal,
     this.directionsText,
     this.din,
+    this.lockedPattern = false,
   });
   final String displayName;
   final String? strengthText;
@@ -119,6 +138,10 @@ final class NewItem {
 
   /// Canadian Drug Identification Number from the label, 8 digits.
   final String? din;
+
+  /// How often comes from the confirmed label: the number of doses and their
+  /// spacing can't be changed later, only the times within it (spec 6.8).
+  final bool lockedPattern;
 }
 
 /// Items, schedules and the local patient (spec 5.1). Items are archived,
@@ -261,6 +284,7 @@ class CareRepository {
       timeZone: patient.timeZone,
       now: now,
       times: item.times,
+      locked: item.lockedPattern,
     );
     await _db.transaction(() async {
       await _db
@@ -290,8 +314,9 @@ class CareRepository {
   }
 
   /// Adds a schedule version with new times, in effect from
-  /// [effectiveFrom]. The days it repeats on stay the same. Earlier doses
-  /// keep the version they came from.
+  /// [effectiveFrom]. How often and on which days stay the same. Earlier
+  /// doses keep the version they came from. A label-locked schedule keeps its
+  /// number of doses and spacing; anything else throws [ArgumentError].
   Future<void> changeTimes(
     String itemId,
     List<LocalTime> times,
@@ -303,16 +328,25 @@ class CareRepository {
               ..orderBy([(s) => OrderingTerm.desc(s.version)]))
             .get();
     final latest = _schedule(versions.first);
+    if (latest.lockedPattern &&
+        (times.length != latest.times.length ||
+            latest.spacingViolation(times) != null)) {
+      throw ArgumentError('The label sets how often; only times can move.');
+    }
     final schedule = Schedule(
       itemId: itemId,
       version: latest.version + 1,
       pattern: latest.pattern,
       timeZone: latest.timeZone,
       effectiveFrom: effectiveFrom.toUtc(),
+      lockedPattern: latest.lockedPattern,
       times: times,
+      intervalHours: latest.intervalHours,
       daysOfWeek: latest.daysOfWeek,
       everyNDays: latest.everyNDays,
       anchorDate: latest.anchorDate,
+      asNeededMinIntervalHours: latest.asNeededMinIntervalHours,
+      asNeededMaxPerDay: latest.asNeededMaxPerDay,
     );
     await _db.into(_db.schedules).insert(_scheduleRow(schedule));
   }

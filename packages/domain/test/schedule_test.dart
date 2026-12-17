@@ -354,4 +354,42 @@ void main() {
       expect(m.expiresAt(late), DateTime.utc(2026, 11, 20, 0, 10));
     });
   });
+
+  group('locked spacing before a schedule exists', () {
+    test('half the even gap for N a day; the interval for every N hours', () {
+      expect(
+        Schedule.lockedSpacing(SchedulePattern.dailyTimes, 2),
+        const Duration(hours: 6),
+      );
+      expect(
+        Schedule.lockedSpacing(SchedulePattern.dailyTimes, 4),
+        const Duration(hours: 3),
+      );
+      expect(Schedule.lockedSpacing(SchedulePattern.dailyTimes, 1), isNull);
+      expect(
+        Schedule.lockedSpacing(
+          SchedulePattern.everyNHours,
+          3,
+          intervalHours: 8,
+        ),
+        const Duration(hours: 8),
+      );
+    });
+
+    test('gapBelow finds the tightest gap, including across midnight', () {
+      const six = Duration(hours: 6);
+      expect(
+        Schedule.gapBelow(const [LocalTime(8, 0), LocalTime(20, 0)], six),
+        isNull,
+      );
+      expect(
+        Schedule.gapBelow(const [LocalTime(8, 0), LocalTime(11, 0)], six),
+        const Duration(hours: 3),
+      );
+      expect(
+        Schedule.gapBelow(const [LocalTime(22, 0), LocalTime(1, 0)], six),
+        const Duration(hours: 3),
+      );
+    });
+  });
 }

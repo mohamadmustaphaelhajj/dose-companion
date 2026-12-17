@@ -158,5 +158,13 @@
   "scanDirections": "Mode d’emploi sur l’étiquette :",
   "scanCheck": "Vérifiez tout avant d’enregistrer.",
   "scanChooseTimes": "Choisissez vous-même les heures.",
-  "scanNothing": "Impossible de lire cette étiquette. Réessayez avec une bonne lumière, ou saisissez-la."
+  "scanNothing": "Impossible de lire cette étiquette. Réessayez avec une bonne lumière, ou saisissez-la.",
+  "lockedTitle": "Fréquence : fixée par l’étiquette",
+  "lockedTimesPerDay": "{n, plural, =1{Une fois par jour} =2{Deux fois par jour} other{{n} fois par jour}}",
+  "lockedEveryHours": "Toutes les {n} heures",
+  "lockedExplain": "Vous pouvez déplacer les heures, mais pas ajouter ni retirer de prises. Pour une nouvelle ordonnance, scannez la nouvelle étiquette.",
+  "lockedExplainEdit": "Vous pouvez déplacer les heures. Pour changer la fréquence, arrêtez ce médicament et ajoutez-le de nouveau en scannant la nouvelle étiquette.",
+  "lockedTooClose": "Ces heures sont trop rapprochées. Gardez au moins {n} heures entre les prises.",
+  "unlockSchedule": "Ce n’est pas ce que dit l’étiquette ? Choisir moi-même",
+  "moveTime": "Changer {time}"
 }
