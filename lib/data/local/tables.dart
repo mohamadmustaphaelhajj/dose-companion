@@ -64,6 +64,10 @@ class Items extends Table {
   )();
   TextColumn get verificationParams =>
       text().withDefault(const Constant('{}'))();
+
+  /// When the bottle check was last turned on or off; the later change wins
+  /// between phones (spec 8: changeable by patient or caregiver).
+  DateTimeColumn get verificationUpdatedAt => dateTime().nullable()();
   TextColumn get source =>
       text().check(source.isIn(const ['bottle', 'blister_pack', 'other']))();
   TextColumn get priority =>

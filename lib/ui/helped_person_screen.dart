@@ -120,7 +120,7 @@ class HelpedPersonScreen extends ConsumerWidget {
               if (person.medications.isNotEmpty) ...[
                 const Divider(height: 32),
                 Text(l10n.helpedMedications, style: theme.textTheme.titleLarge),
-                for (final m in person.medications)
+                for (final m in person.medications) ...[
                   ListTile(
                     key: Key('med-${m.id}'),
                     minTileHeight: 56,
@@ -132,6 +132,14 @@ class HelpedPersonScreen extends ConsumerWidget {
                       child: Text(l10n.helpedStop),
                     ),
                   ),
+                  if (m.checkMethod != null)
+                    SwitchListTile(
+                      key: Key('helpedBottleCheck-${m.id}'),
+                      title: Text(l10n.bottleCheckSwitch),
+                      value: m.checkOn,
+                      onChanged: (on) => _setBottleCheck(context, ref, m, on),
+                    ),
+                ],
                 const SizedBox(height: 80),
               ],
             ],
@@ -173,6 +181,24 @@ class HelpedPersonScreen extends ConsumerWidget {
       await ref
           .read(caregiverServiceProvider)
           .stop(m.id, ref.read(clockProvider)());
+    } on OfflineException {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.familyOffline)));
+    }
+    ref.invalidate(helpedProvider);
+  }
+
+  Future<void> _setBottleCheck(
+    BuildContext context,
+    WidgetRef ref,
+    HelpedMedication m,
+    bool on,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref
+          .read(caregiverServiceProvider)
+          .setBottleCheck(m, on, ref.read(clockProvider)());
     } on OfflineException {
       messenger.showSnackBar(SnackBar(content: Text(l10n.familyOffline)));
     }

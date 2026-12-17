@@ -981,5 +981,9 @@
   "cameraDeniedBody": "This app isn't allowed to use the camera. To turn it on, open your phone's Settings, find Dose Companion and allow Camera. You can still tap \"Taken\".",
   "@cameraDeniedBody": {
     "description": "Explains how to allow the camera; \"Taken\" is the takenButton text"
+  },
+  "bottleCheckSwitch": "Check the bottle with the camera",
+  "@bottleCheckSwitch": {
+    "description": "Switch on a medication: whether the dose-time bottle check is offered"
   }
 }

@@ -217,6 +217,25 @@ class FakeRemote implements RemoteApi {
   }
 
   @override
+  Future<void> setItemVerification(
+    String itemId,
+    String method,
+    DateTime at,
+  ) async {
+    _check();
+    final change = {
+      'verification_method': method,
+      'verification_updated_at': at.toUtc().toIso8601String(),
+    };
+    for (final snap in snapshots.values) {
+      for (final i in snap['items']!) {
+        if (i['id'] == itemId) i.addAll(change);
+      }
+    }
+    items[itemId] = {...?items[itemId], ...change};
+  }
+
+  @override
   Future<void> upsertItems(List<Map<String, Object?>> rows) async {
     _check();
     for (final r in rows) {

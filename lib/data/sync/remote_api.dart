@@ -23,6 +23,10 @@ abstract interface class RemoteApi {
   /// Archives an item: no new doses from [at]; history stays.
   Future<void> archiveItem(String itemId, DateTime at);
 
+  /// Turns an item's bottle check on or off: [method] is the stored
+  /// `verification_method` ('none' for off), changed at [at].
+  Future<void> setItemVerification(String itemId, String method, DateTime at);
+
   /// Creates or updates items (archive is an update).
   Future<void> upsertItems(List<Map<String, Object?>> rows);
 

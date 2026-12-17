@@ -30,7 +30,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -40,10 +40,23 @@ class AppDatabase extends _$AppDatabase {
         await customStatement(sql);
       }
     },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(items, items.verificationUpdatedAt);
+        // 'none' now means the bottle check is off. Before, prescriptions
+        // stored 'none' and were checked by their strength anyway.
+        await customStatement(_labelExactForPrescriptions);
+      }
+    },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  static const _labelExactForPrescriptions =
+      "UPDATE items SET verification_method = 'label_exact' "
+      "WHERE kind = 'prescription' AND verification_method = 'none' "
+      'AND strength_text IS NOT NULL';
 
   /// The journal is append-only and items are archived, never deleted.
   static const _guards = [

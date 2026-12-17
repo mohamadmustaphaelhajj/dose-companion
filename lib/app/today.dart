@@ -51,20 +51,25 @@ final class BottleNotConfirmed extends BottleResult {
   const BottleNotConfirmed();
 }
 
-/// Whether a dose can be checked against its bottle: prescriptions with a
-/// strength that normalizes, since a name alone could pick the wrong one of
-/// two strengths (spec 8.1), and anything with tapped words (spec 9.3).
+/// Whether a dose can be checked against its bottle: the check is on and
+/// there is something to match: prescriptions with a strength that
+/// normalizes, since a name alone could pick the wrong one of two strengths
+/// (spec 8.1), and anything with tapped words (spec 9.3).
 bool canCheckBottle(ItemRow item) =>
-    tappedTokens(item).isNotEmpty ||
-    (item.kind == 'prescription' && Strength.key(item.strengthText).isNotEmpty);
+    item.verificationMethod != 'none' && bottleCheckPossible(item);
 
-/// The words tapped on this item's bottle at setup, if any.
-List<String> tappedTokens(ItemRow item) {
-  if (item.verificationMethod != 'tapped_words') return const [];
-  final params = jsonDecode(item.verificationParams);
-  final tokens = params is Map ? params['tokens'] : null;
-  return tokens is List ? [for (final t in tokens) '$t'] : const [];
-}
+/// Whether the item has anything to match, so its check could be on.
+bool bottleCheckPossible(ItemRow item) =>
+    bottleCheckMethod(
+      kind: item.kind,
+      strengthText: item.strengthText,
+      tokens: tappedTokens(item),
+    ) !=
+    null;
+
+/// The words tapped on this item's bottle at setup, if any (kept while its
+/// check is off).
+List<String> tappedTokens(ItemRow item) => savedTokens(item.verificationParams);
 
 sealed class TakeCheck {
   const TakeCheck();
@@ -432,7 +437,7 @@ class TodayService {
           (i) =>
               i.id != entry.item.id &&
               i.archivedAt == null &&
-              canCheckBottle(i),
+              bottleCheckPossible(i),
         );
         for (final other in others) {
           if (verdict(other) == BottleVerdict.match) {
