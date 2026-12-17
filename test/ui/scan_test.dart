@@ -519,4 +519,64 @@ TAKE 1 TABLET TWICE DAILY
       expect(d3.selected, isTrue);
     });
   });
+
+  group('review', () {
+    Future<void> tapScanKey(WidgetTester tester, String key) async {
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    Finder helper(String text) => find.text(text);
+
+    testWidgets('filled fields say they came from the label until changed', (
+      tester,
+    ) async {
+      scanner = FakeLabelScanner(_label);
+      await openAdd(tester);
+      await scan(tester);
+      expect(helper('Read from the label. Please check it.'), findsNWidgets(2));
+      await tester.enterText(find.byKey(const Key('nameField')), 'Other');
+      await tester.pumpAndSettle();
+      expect(helper('Read from the label. Please check it.'), findsOneWidget);
+      expect(find.byKey(const Key('scanMissing')), findsNothing);
+    });
+
+    testWidgets('a missing name is pointed out until typed', (tester) async {
+      scanner = FakeLabelScanner('2.5 MG\nTAKE 1 TABLET DAILY');
+      await openAdd(tester);
+      await scan(tester);
+      expect(field(tester, 'nameField'), '');
+      expect(
+        find.text(
+          'The name wasn’t found. Type it, or use “Mark it on a photo”.',
+        ),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byKey(const Key('nameField')), 'Fictionol');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('scanMissing')), findsNothing);
+    });
+
+    testWidgets('another side that adds nothing says so', (tester) async {
+      scanner = FakeLabelScanner(_label);
+      await openAdd(tester);
+      await scan(tester);
+      scanner.text = 'PHARMACIE EXEMPLE';
+      await tapScanKey(tester, 'scanMore');
+      expect(find.byKey(const Key('sideNoChange')), findsOneWidget);
+    });
+
+    testWidgets('another side that adds something stays quiet', (tester) async {
+      scanner = FakeLabelScanner('TAKE 1 TABLET DAILY');
+      await openAdd(tester);
+      await scan(tester);
+      scanner.text = 'FICTIONOL 2.5 MG TABLET';
+      await tapScanKey(tester, 'scanMore');
+      expect(find.byKey(const Key('sideNoChange')), findsNothing);
+    });
+  });
 }

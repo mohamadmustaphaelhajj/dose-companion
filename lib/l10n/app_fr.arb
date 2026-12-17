@@ -211,5 +211,10 @@
   "markClear": "Pas cette ligne",
   "markDone": "Utiliser ce que j'ai marqué",
   "markOnPhoto": "Marquer sur une photo",
-  "markNothing": "Le téléphone n'a trouvé aucun texte sur cette photo. Réessayez de plus près, avec une bonne lumière."
+  "markNothing": "Le téléphone n'a trouvé aucun texte sur cette photo. Réessayez de plus près, avec une bonne lumière.",
+  "scanSideNoChange": "Ce côté n’a rien ajouté. Essayez le côté avec le nom et le dosage, ou utilisez « Marquer sur une photo ».",
+  "fromLabelCheck": "Lu sur l’étiquette. Vérifiez-le.",
+  "fromMarkedLine": "De la ligne que vous avez marquée. Vérifiez-le.",
+  "scanMissingName": "Le nom n’a pas été trouvé. Tapez-le, ou utilisez « Marquer sur une photo ».",
+  "scanMissingStrength": "Le dosage n’a pas été trouvé. Tapez-le, ou utilisez « Marquer sur une photo »."
 }

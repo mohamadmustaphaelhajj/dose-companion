@@ -1038,5 +1038,25 @@
   "markNothing": "The phone found no text on that photo. Try again closer, in good light.",
   "@markNothing": {
     "description": "Tap-to-mark screen: markNothing"
+  },
+  "scanSideNoChange": "That side didn’t add anything new. Try the side with the name and strength, or use “Mark it on a photo”.",
+  "@scanSideNoChange": {
+    "description": "Scan review: scanSideNoChange"
+  },
+  "fromLabelCheck": "Read from the label. Please check it.",
+  "@fromLabelCheck": {
+    "description": "Scan review: fromLabelCheck"
+  },
+  "fromMarkedLine": "From the line you marked. Please check it.",
+  "@fromMarkedLine": {
+    "description": "Scan review: fromMarkedLine"
+  },
+  "scanMissingName": "The name wasn’t found. Type it, or use “Mark it on a photo”.",
+  "@scanMissingName": {
+    "description": "Scan review: scanMissingName"
+  },
+  "scanMissingStrength": "The strength wasn’t found. Type it, or use “Mark it on a photo”.",
+  "@scanMissingStrength": {
+    "description": "Scan review: scanMissingStrength"
   }
 }
