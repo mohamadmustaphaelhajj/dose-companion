@@ -52,6 +52,7 @@ final class HelpedPerson {
     required this.timeZone,
     required this.doses,
     this.medications = const [],
+    this.whenNeeded = const [],
     this.lastHeardFrom,
     this.phone,
   });
@@ -68,6 +69,9 @@ final class HelpedPerson {
 
   /// Medications still in use.
   final List<HelpedMedication> medications;
+
+  /// As-needed medications with today's takes (patient's day), by name.
+  final List<({String name, List<DateTime> takes})> whenNeeded;
 
   /// When the patient's phone last reported in. Shown so stale data is never
   /// mistaken for certainty (spec 5.3).
@@ -255,6 +259,8 @@ class CaregiverService {
           'days_of_week': schedule.daysOfWeek.toList()..sort(),
           'every_n_days': schedule.everyNDays,
           'anchor_date': schedule.anchorDate?.toString(),
+          'as_needed_min_interval_hours': schedule.asNeededMinIntervalHours,
+          'as_needed_max_per_day': schedule.asNeededMaxPerDay,
           'time_zone': person.timeZone,
           'effective_from': utc.toIso8601String(),
         },
@@ -295,6 +301,32 @@ class CaregiverService {
       for (final (slot, item) in slotsForDay(items, now))
         _dose(slot, item, events, now),
     ];
+    final undone = {
+      for (final e in events)
+        if (e.type == DoseEventType.undone) e.undoesEventId,
+    };
+    final zone = patient['time_zone']! as String;
+    final midnight = Zones.instantOf(
+      Zones.dateOf(now, zone),
+      const LocalTime(0, 0),
+      zone,
+    );
+    final whenNeeded = <({String name, List<DateTime> takes})>[
+      for (final item in items)
+        if (item.versions.last.pattern == SchedulePattern.asNeeded &&
+            item.archivedAt == null)
+          (
+            name: item.displayName,
+            takes: [
+              for (final e in events)
+                if (e.itemId == item.itemId &&
+                    e.recordsTaken &&
+                    !undone.contains(e.id) &&
+                    !e.occurredAt.isBefore(midnight))
+                  e.occurredAt,
+            ]..sort(),
+          ),
+    ]..sort((a, b) => a.name.compareTo(b.name));
     DateTime? heard;
     PhoneHealth? phone;
     for (final h in snap['health']!) {
@@ -324,6 +356,7 @@ class CaregiverService {
             ),
       ]..sort((a, b) => a.name.compareTo(b.name)),
       doses: doses,
+      whenNeeded: whenNeeded,
       lastHeardFrom: heard,
       phone: phone,
     );

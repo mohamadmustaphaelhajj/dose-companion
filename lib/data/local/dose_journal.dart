@@ -99,6 +99,16 @@ class DoseJournal {
     return rows.map(_fromRow).toList();
   }
 
+  /// Every event of an item, oldest recorded first.
+  Future<List<DoseEvent>> eventsForItem(String itemId) async {
+    final rows =
+        await (_db.select(_db.doseEvents)
+              ..where((e) => e.itemId.equals(itemId))
+              ..orderBy([(e) => OrderingTerm.asc(e.recordedAt)]))
+            .get();
+    return rows.map(_fromRow).toList();
+  }
+
   /// Latest effective take of an item, for the double-dose guard and the
   /// "Last taken" line on as-needed items.
   Future<DateTime?> lastTakenAt(String itemId) async {

@@ -52,13 +52,14 @@ class MedicationsScreen extends ConsumerWidget {
                                 style: theme.textTheme.bodyLarge,
                               ),
                             const SizedBox(height: 4),
-                            Text(
-                              [
-                                for (final t in schedule.times)
-                                  formatLocalTime(context, t),
-                              ].join(' · '),
-                              style: theme.textTheme.titleMedium,
-                            ),
+                            if (schedule.times.isNotEmpty)
+                              Text(
+                                [
+                                  for (final t in schedule.times)
+                                    formatLocalTime(context, t),
+                                ].join(' · '),
+                                style: theme.textTheme.titleMedium,
+                              ),
                             Text(
                               describeDays(context, schedule),
                               key: Key('days-${item.id}'),
@@ -69,21 +70,23 @@ class MedicationsScreen extends ConsumerWidget {
                               spacing: 8,
                               runSpacing: 8,
                               children: [
-                                OutlinedButton.icon(
-                                  key: Key('changeTimes-${item.id}'),
-                                  icon: const Icon(Icons.schedule),
-                                  label: Text(l10n.changeTimes),
-                                  onPressed: () async {
-                                    await Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) => AddItemScreen(
-                                          editing: (item, schedule.times),
+                                if (schedule.pattern !=
+                                    SchedulePattern.asNeeded)
+                                  OutlinedButton.icon(
+                                    key: Key('changeTimes-${item.id}'),
+                                    icon: const Icon(Icons.schedule),
+                                    label: Text(l10n.changeTimes),
+                                    onPressed: () async {
+                                      await Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => AddItemScreen(
+                                            editing: (item, schedule.times),
+                                          ),
                                         ),
-                                      ),
-                                    );
-                                    ref.invalidate(medicationsProvider);
-                                  },
-                                ),
+                                      );
+                                      ref.invalidate(medicationsProvider);
+                                    },
+                                  ),
                                 TextButton(
                                   key: Key('stopMine-${item.id}'),
                                   onPressed: () async {
@@ -151,6 +154,7 @@ String describeDays(BuildContext context, Schedule schedule) {
         weekdayName(locale, d),
     ].join(', '),
     SchedulePattern.everyNDays => l10n.repeatEveryN(schedule.everyNDays!),
+    SchedulePattern.asNeeded => l10n.repeatAsNeeded,
     _ => l10n.repeatDaily,
   };
 }

@@ -354,6 +354,56 @@ void main() {
       expect(find.byKey(const Key('lateBanner')), findsNothing);
     });
 
+    testWidgets('as-needed takes today show for the family', (tester) async {
+      final snap = snapshot(
+        events: [
+          {
+            'id': 'prn-1',
+            'slot_key': 'item-prn|prn|prn-1',
+            'item_id': 'item-prn',
+            'type': 'taken',
+            'occurred_at': '2026-12-16T15:10:00Z',
+            'recorded_at': '2026-12-16T15:10:00Z',
+            'device_id': 'mom-phone',
+            'created_by': 'mom',
+            'evidence_level': 'self_reported',
+          },
+        ],
+      );
+      snap['items']!.add({
+        'id': 'item-prn',
+        'display_name': 'Fictiprn',
+        'archived_at': null,
+      });
+      snap['schedules']!.add({
+        'item_id': 'item-prn',
+        'version': 1,
+        'pattern': 'as_needed',
+        'time_zone': testZone,
+        'effective_from': '2026-12-01T00:00:00Z',
+        'locked_pattern': false,
+        'times': <String>[],
+        'days_of_week': <int>[],
+      });
+      remote.helpedCircles.add(circle);
+      remote.snapshots[circle] = snap;
+      await openFamily(tester, at: DateTime.utc(2026, 12, 16, 16));
+      await tester.tap(find.byKey(Key('helped-$circle')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('helpedWhenNeeded-Fictiprn')),
+        200,
+        scrollable: formScrollable(),
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('helpedWhenNeeded-Fictiprn')),
+          matching: find.text(shownTime(DateTime.utc(2026, 12, 16, 15, 10))),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('a wrong or expired code says so and stays', (tester) async {
       remote.joinable['EXPD2345'] = 'error:code_expired';
       await openFamily(tester);

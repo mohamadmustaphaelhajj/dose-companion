@@ -28,21 +28,36 @@ final class Repeat {
   const Repeat.daily()
     : pattern = SchedulePattern.dailyTimes,
       daysOfWeek = const {},
-      everyNDays = null;
+      everyNDays = null,
+      minHoursApart = null,
+      maxPerDay = null;
 
   /// ISO weekdays, Monday = 1.
   const Repeat.weekdays(this.daysOfWeek)
     : pattern = SchedulePattern.weekly,
-      everyNDays = null;
+      everyNDays = null,
+      minHoursApart = null,
+      maxPerDay = null;
 
   const Repeat.everyNDays(int n)
     : pattern = SchedulePattern.everyNDays,
       daysOfWeek = const {},
-      everyNDays = n;
+      everyNDays = n,
+      minHoursApart = null,
+      maxPerDay = null;
+
+  /// Only when needed (PRN): no reminders. Limits are kept only when the
+  /// label prints them (spec 6.2).
+  const Repeat.asNeeded({this.minHoursApart, this.maxPerDay})
+    : pattern = SchedulePattern.asNeeded,
+      daysOfWeek = const {},
+      everyNDays = null;
 
   final SchedulePattern pattern;
   final Set<int> daysOfWeek;
   final int? everyNDays;
+  final int? minHoursApart;
+  final int? maxPerDay;
 
   /// The first version of a schedule with these [times]. Every-N-days
   /// counts from today if a time is still ahead today, else from tomorrow,
@@ -71,6 +86,8 @@ final class Repeat {
       daysOfWeek: daysOfWeek,
       everyNDays: everyNDays,
       anchorDate: anchor,
+      asNeededMinIntervalHours: minHoursApart?.toDouble(),
+      asNeededMaxPerDay: maxPerDay,
     );
   }
 }

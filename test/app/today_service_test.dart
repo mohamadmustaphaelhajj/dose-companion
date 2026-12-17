@@ -328,4 +328,63 @@ void main() {
     expect(after.daysOfWeek, {1, 3});
     expect(after.times, const [LocalTime(10, 0)]);
   });
+
+  test('as needed: no slots, label limits warn, undo reverses', () async {
+    await repo.addItem(
+      const NewItem(
+        displayName: 'Fictiprn',
+        times: [],
+        repeat: Repeat.asNeeded(minHoursApart: 4, maxPerDay: 2),
+      ),
+      patient: patient,
+      now: toronto(6),
+    );
+    expect(await service.entries(toronto(7)), isEmpty);
+    var prn = (await service.whenNeeded(toronto(7))).single;
+    expect(prn.lastTakenAt, isNull);
+    expect(service.checkWhenNeeded(prn, toronto(7)), isA<WhenNeededOk>());
+
+    await service.recordWhenNeeded(prn, toronto(10));
+    prn = (await service.whenNeeded(toronto(12))).single;
+    expect(prn.lastTakenAt, toronto(10));
+    final soon = service.checkWhenNeeded(prn, toronto(12));
+    expect(soon, isA<WhenNeededTooSoon>());
+    expect((soon as WhenNeededTooSoon).hoursApart, 4);
+    expect(service.checkWhenNeeded(prn, toronto(14)), isA<WhenNeededOk>());
+
+    // A second take the same day is allowed (unique slot per take).
+    await service.recordWhenNeeded(prn, toronto(14));
+    prn = (await service.whenNeeded(toronto(20))).single;
+    expect(prn.takesToday, [toronto(10), toronto(14)]);
+    expect(
+      service.checkWhenNeeded(prn, toronto(20)),
+      isA<WhenNeededDailyMax>(),
+    );
+
+    await service.undoWhenNeeded(prn, toronto(20));
+    prn = (await service.whenNeeded(toronto(20, 1))).single;
+    expect(prn.takesToday, [toronto(10)]);
+    expect(prn.lastTakenAt, toronto(10));
+
+    // Tomorrow starts a new count but still shows the last take.
+    final tomorrow = DateTime.utc(2026, 12, 17, 12);
+    prn = (await service.whenNeeded(tomorrow)).single;
+    expect(prn.takesToday, isEmpty);
+    expect(prn.lastTakenAt, toronto(10));
+  });
+
+  test('as needed without label limits never warns', () async {
+    await repo.addItem(
+      const NewItem(displayName: 'Free', times: [], repeat: Repeat.asNeeded()),
+      patient: patient,
+      now: toronto(6),
+    );
+    var prn = (await service.whenNeeded(toronto(7))).single;
+    await service.recordWhenNeeded(prn, toronto(7));
+    prn = (await service.whenNeeded(toronto(7, 5))).single;
+    expect(service.checkWhenNeeded(prn, toronto(7, 5)), isA<WhenNeededOk>());
+    final med = (await service.medications(toronto(8))).single.$2;
+    expect(med.pattern, SchedulePattern.asNeeded);
+    expect(med.asNeededMinIntervalHours, isNull);
+  });
 }
