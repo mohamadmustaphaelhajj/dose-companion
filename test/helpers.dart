@@ -1,6 +1,7 @@
 import 'package:dose_companion/app/providers.dart';
 import 'package:domain/domain.dart';
 import 'package:dose_companion/data/local/database.dart';
+import 'package:dose_companion/data/sync/remote_api.dart';
 import 'package:dose_companion/reminders/reminder_service.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -77,11 +78,117 @@ List<Override> testOverrides(
   AppDatabase db,
   TestClock clock, [
   FakeNotifications? notifications,
+  FakeRemote? remote,
 ]) => [
   notificationGatewayProvider.overrideWithValue(
     notifications ?? FakeNotifications(),
   ),
+  remoteApiProvider.overrideWithValue(remote ?? FakeRemote()),
   databaseProvider.overrideWithValue(db),
   clockProvider.overrideWithValue(clock.call),
   deviceZoneProvider.overrideWithValue(() async => testZone),
 ];
+
+/// An in-memory backend that behaves like the Supabase tables: one row per
+/// id, `on conflict do nothing` for schedules and events, and a server
+/// `received_at` stamp for pulls.
+class FakeRemote implements RemoteApi {
+  String? userId;
+  var signIns = 0;
+  final claims = <String>[];
+  final items = <String, Map<String, Object?>>{};
+  final schedules = <String, Map<String, Object?>>{};
+  final events = <String, Map<String, Object?>>{};
+  final health = <String, Map<String, Object?>>{};
+
+  /// When set, every call fails as if the phone were offline.
+  Object? offline;
+  var _received = DateTime.utc(2026, 12, 16);
+
+  void _check() {
+    if (offline != null) throw offline!;
+  }
+
+  /// Adds an event as if another device uploaded it.
+  void addFromElsewhere(Map<String, Object?> row) => _store(row);
+
+  void _store(Map<String, Object?> row) {
+    if (events.containsKey(row['id'])) return;
+    _received = _received.add(const Duration(seconds: 1));
+    events[row['id']! as String] = {
+      ...row,
+      'received_at': _received.toIso8601String(),
+    };
+  }
+
+  @override
+  Future<String> signIn() async {
+    _check();
+    signIns++;
+    return userId ??= 'user-1';
+  }
+
+  @override
+  Future<void> claimCircle({
+    required String circleId,
+    required String personId,
+    required String displayName,
+    required String language,
+    required String timeZone,
+  }) async {
+    _check();
+    claims.add('$circleId/$personId');
+  }
+
+  @override
+  Future<void> upsertItems(List<Map<String, Object?>> rows) async {
+    _check();
+    for (final r in rows) {
+      items[r['id']! as String] = r;
+    }
+  }
+
+  @override
+  Future<void> insertSchedules(List<Map<String, Object?>> rows) async {
+    _check();
+    for (final r in rows) {
+      schedules.putIfAbsent(r['id']! as String, () => r);
+    }
+  }
+
+  @override
+  Future<void> insertEvents(List<Map<String, Object?>> rows) async {
+    _check();
+    rows.forEach(_store);
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> eventsSince(
+    String circleId,
+    DateTime? since, {
+    int limit = 500,
+  }) async {
+    _check();
+    final rows =
+        events.values
+            .where((e) => e['circle_id'] == circleId)
+            .where(
+              (e) =>
+                  since == null ||
+                  DateTime.parse(e['received_at']! as String).isAfter(since),
+            )
+            .toList()
+          ..sort(
+            (a, b) => (a['received_at']! as String).compareTo(
+              b['received_at']! as String,
+            ),
+          );
+    return rows.take(limit).toList();
+  }
+
+  @override
+  Future<void> reportHealth(Map<String, Object?> row) async {
+    _check();
+    health[row['device_id']! as String] = row;
+  }
+}

@@ -8,7 +8,7 @@ flutter test                         # app widget tests (EN/FR/AR, RTL, 200% tex
 flutter analyze && dart format --set-exit-if-changed lib test packages
 ```
 
-Backend security tests: run `supabase/tests/rls_and_invites_test.sql` as one script against a Supabase project (SQL editor or `psql`). It creates fictional users, runs every check, and ends by raising `ALL BACKEND TESTS PASSED (rolled back)`, so nothing is kept. Any failure raises `FAILED: <check>`.
+Backend security tests: run `supabase/tests/rls_and_invites_test.sql` as one script against a Supabase project (SQL editor or `psql`). It creates fictional users, runs every check, and ends by raising `ALL BACKEND TESTS PASSED (rolled back)`, so nothing is kept. Any failure raises `FAILED: <check>`. `supabase/tests/sync_test.sql` works the same way and ends with `ALL SYNC TESTS PASSED (rolled back)`.
 
 CI runs the same on every push, plus gitleaks and an Android debug build.
 
@@ -24,8 +24,10 @@ CI runs the same on every push, plus gitleaks and an Android debug build.
 | 2026-12-16 | App: language switching EN/FR/AR, RTL, 200% text scale, device-language default | 5 passed | Cloud container, Flutter 3.50.3 |
 | 2026-12-17 | Reminder buttons: snooze rings again 10 min later without crossing the window end, earlier follow-ups wait, later ones stay, old snoozes cleaned up; "I'm not sure" records unsure (never taken) for every dose in a grouped reminder, stops its reminders, ignores taken or stale doses; foreground button handling in the app | 116 domain + 53 app tests passed | Cloud container, Flutter 3.50.3 |
 | 2026-12-17 | Battery card: shown only after notifications and alarms work, asks once, disappears when allowed, re-checked when returning to the app | 56 app tests passed in total | Cloud container, Flutter 3.50.3 |
+| 2026-12-17 | Sync engine with an in-memory backend: claim once, upload items/schedules/events, idempotent re-run, offline then catch-up with nothing lost, undo after its take, another device's take merged and shown, unknown-item events wait, device health report, overlapping syncs | 64 app tests passed in total | Cloud container, Flutter 3.50.3 |
+| 2026-12-17 | Backend sync (`supabase/tests/sync_test.sql`): claim own ids (idempotent), upload with client ids and repeat safely, device-health upsert; another account cannot claim, read or write the circle; signed-out callers cannot claim | All passed, rolled back | Live project, ca-central-1 |
 
-Not yet tested: anything on a phone, including reminder buttons tapped while the app is closed (they run in a background isolate). Device and manual acceptance checks start with the first installable builds.
+Not yet tested: the app talking to the live backend (needs anonymous sign-in turned on, and a phone), anything on a phone, including reminder buttons tapped while the app is closed (they run in a background isolate). Device and manual acceptance checks start with the first installable builds.
 
 ## Known Android reminder limits (from the pilot)
 

@@ -1,0 +1,255 @@
+import 'dart:convert';
+
+import 'package:domain/domain.dart';
+import 'package:drift/drift.dart';
+
+import '../local/care_repository.dart';
+import '../local/database.dart';
+import '../local/dose_journal.dart';
+import 'remote_api.dart';
+
+/// What this phone reports so caregivers can see whether it can remind.
+typedef DeviceHealthReport = ({
+  bool notifications,
+  bool exactAlarms,
+  bool batteryOptimized,
+});
+
+/// Outcome of one sync run.
+final class SyncResult {
+  const SyncResult({this.uploaded = 0, this.merged = 0, this.error});
+  final int uploaded;
+
+  /// Events from other devices added to this phone's journal. When above
+  /// zero, reminders need re-planning.
+  final int merged;
+
+  /// Set when the run stopped early (offline, server refused). Local data is
+  /// untouched and the next run retries.
+  final Object? error;
+  bool get ok => error == null;
+}
+
+/// Offline-first sync for a patient's phone (spec 5.3). Every write is
+/// already in SQLite; this pushes what the server lacks and pulls events
+/// from other devices. Safe to run any time and to repeat.
+class SyncEngine {
+  SyncEngine(this._db, this._repo, this._journal, this._remote);
+  final AppDatabase _db;
+  final CareRepository _repo;
+  final DoseJournal _journal;
+  final RemoteApi _remote;
+
+  static const _claimedKey = 'sync:claimed_person';
+  static const _cursorKey = 'sync:events_cursor';
+  static const lastSyncedKey = 'sync:last_synced_at';
+
+  Future<SyncResult>? _running;
+  var _again = false;
+
+  /// Runs a sync, or joins the one in progress and runs once more after it,
+  /// so a change made during a sync is not missed.
+  Future<SyncResult> sync(DateTime now, {DeviceHealthReport? health}) {
+    if (_running != null) {
+      _again = true;
+      return _running!;
+    }
+    final run = _loop(now, health);
+    _running = run;
+    return run.whenComplete(() => _running = null);
+  }
+
+  Future<SyncResult> _loop(DateTime now, DeviceHealthReport? health) async {
+    var result = await _once(now, health);
+    while (_again && result.ok) {
+      _again = false;
+      result = await _once(now, health);
+    }
+    _again = false;
+    return result;
+  }
+
+  Future<SyncResult> _once(DateTime now, DeviceHealthReport? health) async {
+    var uploaded = 0;
+    var merged = 0;
+    try {
+      final patient = await _db
+          .select(_db.persons)
+          .get()
+          .then((rows) => rows.where((p) => p.role == 'patient').firstOrNull);
+      if (patient == null) return const SyncResult();
+      final userId = await _remote.signIn();
+      if (await _setting(_claimedKey) != patient.id) {
+        await _remote.claimCircle(
+          circleId: patient.circleId,
+          personId: patient.id,
+          displayName: patient.displayName,
+          language: patient.language,
+          timeZone: patient.timeZone,
+        );
+        await (_db.update(_db.persons)..where((p) => p.id.equals(patient.id)))
+            .write(PersonsCompanion(authUserId: Value(userId)));
+        await _put(_claimedKey, patient.id);
+      }
+
+      // Items and schedules are few: push them all; the server keeps one row
+      // per id.
+      final items = await _db.select(_db.items).get();
+      if (items.isNotEmpty) {
+        await _remote.upsertItems([for (final i in items) _itemJson(i)]);
+      }
+      final circleOf = {for (final i in items) i.id: i.circleId};
+      final schedules = await _db.select(_db.schedules).get();
+      if (schedules.isNotEmpty) {
+        await _remote.insertSchedules([
+          for (final s in schedules) _scheduleJson(s, circleOf[s.itemId]!),
+        ]);
+      }
+
+      final pending = await _journal.pendingRows();
+      if (pending.isNotEmpty) {
+        await _remote.insertEvents([
+          for (final e in pending) _eventJson(e, circleOf[e.itemId]!),
+        ]);
+        await _journal.markUploaded(pending.map((e) => e.id));
+        uploaded = pending.length;
+      }
+
+      merged = await _pull(patient.circleId, patient.id, circleOf.keys.toSet());
+
+      if (health != null) {
+        await _remote.reportHealth({
+          'device_id': await _repo.deviceId(),
+          'circle_id': patient.circleId,
+          'person_id': patient.id,
+          'notifications_enabled': health.notifications,
+          'exact_alarms_enabled': health.exactAlarms,
+          'battery_optimized': health.batteryOptimized,
+          'reported_at': now.toUtc().toIso8601String(),
+        });
+      }
+      await _put(lastSyncedKey, now.toUtc().toIso8601String());
+      return SyncResult(uploaded: uploaded, merged: merged);
+    } catch (e) {
+      return SyncResult(uploaded: uploaded, merged: merged, error: e);
+    }
+  }
+
+  /// Pulls events recorded elsewhere. Stops before an event for an item this
+  /// phone does not have yet, so it is fetched again once items sync down.
+  Future<int> _pull(
+    String circleId,
+    String patientId,
+    Set<String> items,
+  ) async {
+    var merged = 0;
+    while (true) {
+      final cursor = DateTime.tryParse(await _setting(_cursorKey) ?? '');
+      final rows = await _remote.eventsSince(circleId, cursor);
+      if (rows.isEmpty) return merged;
+      for (final row in rows) {
+        if (!items.contains(row['item_id'])) return merged;
+        if (await _journal.mergeRemote(_eventFrom(row), patientId: patientId)) {
+          merged++;
+        }
+        await _put(_cursorKey, row['received_at']! as String);
+      }
+      if (rows.length < 500) return merged;
+    }
+  }
+
+  /// When this phone last finished a sync, or null if never.
+  Future<DateTime?> lastSyncedAt() async =>
+      DateTime.tryParse(await _setting(lastSyncedKey) ?? '');
+
+  Future<String?> _setting(String key) async => (await (_db.select(
+    _db.localSettings,
+  )..where((s) => s.key.equals(key))).getSingleOrNull())?.value;
+
+  Future<void> _put(String key, String value) => _db
+      .into(_db.localSettings)
+      .insertOnConflictUpdate(
+        LocalSettingsCompanion.insert(key: key, value: value),
+      );
+
+  static String _utc(DateTime t) => t.toUtc().toIso8601String();
+
+  static Map<String, Object?> _itemJson(ItemRow i) => {
+    'id': i.id,
+    'circle_id': i.circleId,
+    'patient_id': i.patientId,
+    'kind': i.kind,
+    'display_name': i.displayName,
+    'strength_text': i.strengthText,
+    'strength_value': i.strengthValue,
+    'strength_unit': i.strengthUnit,
+    'form': i.form,
+    'quantity_per_dose_text': i.quantityPerDoseText,
+    'directions_text': i.directionsText,
+    'din': i.din,
+    'aliases': jsonDecode(i.aliases),
+    'verification_method': i.verificationMethod,
+    'verification_params': jsonDecode(i.verificationParams),
+    'source': i.source,
+    'priority': i.priority,
+    'archived_at': i.archivedAt == null ? null : _utc(i.archivedAt!),
+    'created_at': _utc(i.createdAt),
+    'created_zone': i.createdZone,
+  };
+
+  static Map<String, Object?> _scheduleJson(ScheduleRow s, String circleId) => {
+    'id': s.id,
+    'circle_id': circleId,
+    'item_id': s.itemId,
+    'version': s.version,
+    'pattern': s.pattern,
+    'locked_pattern': s.lockedPattern,
+    'times': jsonDecode(s.times),
+    'interval_hours': s.intervalHours,
+    'days_of_week': jsonDecode(s.daysOfWeek),
+    'every_n_days': s.everyNDays,
+    'anchor_date': s.anchorDate,
+    'as_needed_min_interval_hours': s.asNeededMinIntervalHours,
+    'as_needed_max_per_day': s.asNeededMaxPerDay,
+    'time_zone': s.timeZone,
+    'effective_from': _utc(s.effectiveFrom),
+  };
+
+  static Map<String, Object?> _eventJson(DoseEventRow e, String circleId) => {
+    'id': e.id,
+    'circle_id': circleId,
+    'slot_key': e.slotKey,
+    'item_id': e.itemId,
+    'patient_id': e.patientId,
+    'type': e.type,
+    'occurred_at': _utc(e.occurredAt),
+    'recorded_at': _utc(e.recordedAt),
+    'device_id': e.deviceId,
+    'evidence_level': e.evidenceLevel,
+    'verification': jsonDecode(e.verification),
+    'note': e.note,
+    'created_by': e.createdBy,
+    'undoes_event_id': e.undoesEventId,
+    'confirmed_early': e.confirmedEarly,
+  };
+
+  static DoseEvent _eventFrom(Map<String, Object?> r) {
+    T byName<T>(Map<T, String> names, Object? v) =>
+        names.entries.firstWhere((x) => x.value == v).key;
+    return DoseEvent(
+      id: r['id']! as String,
+      slotKey: r['slot_key']! as String,
+      itemId: r['item_id']! as String,
+      type: byName(DoseJournal.typeNames, r['type']),
+      occurredAt: DateTime.parse(r['occurred_at']! as String).toUtc(),
+      recordedAt: DateTime.parse(r['recorded_at']! as String).toUtc(),
+      deviceId: r['device_id']! as String,
+      createdBy: r['created_by']! as String,
+      evidence: r['evidence_level'] == null
+          ? null
+          : byName(DoseJournal.evidenceNames, r['evidence_level']),
+      undoesEventId: r['undoes_event_id'] as String?,
+      confirmedEarly: r['confirmed_early'] as bool? ?? false,
+    );
+  }
+}

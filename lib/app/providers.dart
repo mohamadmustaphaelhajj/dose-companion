@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 
 import '../data/local/care_repository.dart';
 import '../data/local/database.dart';
 import '../data/local/dose_journal.dart';
+import '../data/sync/remote_api.dart';
+import '../data/sync/supabase_remote.dart';
+import '../data/sync/sync_engine.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../reminders/local_notifications.dart';
 import '../reminders/reminder_service.dart';
@@ -78,11 +83,51 @@ Future<void> handleReminderAction(
   if (changed) await afterChange(ref, l10n);
 }
 
-/// After a write: reload Today and reschedule reminders.
+/// After a write: reload Today, reschedule reminders, then sync in the
+/// background (the UI never waits on the network, spec 5.3).
 Future<void> afterChange(WidgetRef ref, AppLocalizations l10n) async {
   ref.invalidate(todayProvider);
   ref.invalidate(historyProvider);
   await ref.read(remindersRefresherProvider)(l10n);
+  unawaited(syncNow(ref, l10n));
+}
+
+/// The backend. Tests override this with a fake.
+final remoteApiProvider = Provider<RemoteApi>((ref) => SupabaseRemote());
+
+final syncEngineProvider = Provider<SyncEngine>(
+  (ref) => SyncEngine(
+    ref.watch(databaseProvider),
+    ref.watch(repositoryProvider),
+    ref.watch(journalProvider),
+    ref.watch(remoteApiProvider),
+  ),
+);
+
+/// Syncs with this phone's reminder health. When events from another device
+/// arrive, reloads Today and re-plans reminders.
+Future<SyncResult> syncNow(WidgetRef ref, AppLocalizations l10n) async {
+  final gateway = ref.read(notificationGatewayProvider);
+  DeviceHealthReport? health;
+  try {
+    final h = await gateway.health();
+    health = (
+      notifications: h.notifications,
+      exactAlarms: h.exactAlarms,
+      batteryOptimized: !await gateway.batteryUnrestricted(),
+    );
+  } catch (_) {
+    health = null;
+  }
+  final result = await ref
+      .read(syncEngineProvider)
+      .sync(ref.read(clockProvider)(), health: health);
+  if (result.merged > 0) {
+    ref.invalidate(todayProvider);
+    ref.invalidate(historyProvider);
+    await ref.read(remindersRefresherProvider)(l10n);
+  }
+  return result;
 }
 
 /// Lets widgets trigger [refreshReminders] without holding a [Ref].

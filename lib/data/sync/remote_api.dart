@@ -1,0 +1,37 @@
+/// The hosted backend, as the sync engine sees it (spec 5.3). Rows use the
+/// server's column names. Tests use a fake; the app uses Supabase.
+abstract interface class RemoteApi {
+  /// Signs this phone in silently (anonymous account) when needed, and
+  /// returns the account id. Patients never see a sign-in screen (spec 4.1).
+  Future<String> signIn();
+
+  /// Registers this phone's offline-created circle and patient ids. Safe to
+  /// repeat.
+  Future<void> claimCircle({
+    required String circleId,
+    required String personId,
+    required String displayName,
+    required String language,
+    required String timeZone,
+  });
+
+  /// Creates or updates items (archive is an update).
+  Future<void> upsertItems(List<Map<String, Object?>> rows);
+
+  /// Adds schedule versions; ones already there are left alone.
+  Future<void> insertSchedules(List<Map<String, Object?>> rows);
+
+  /// Adds journal events; ones already there are left alone (idempotent).
+  Future<void> insertEvents(List<Map<String, Object?>> rows);
+
+  /// Events the server received after [since], oldest first, at most
+  /// [limit]. Each row includes `received_at`.
+  Future<List<Map<String, Object?>>> eventsSince(
+    String circleId,
+    DateTime? since, {
+    int limit = 500,
+  });
+
+  /// Creates or updates this phone's device-health row (spec 7.3).
+  Future<void> reportHealth(Map<String, Object?> row);
+}
