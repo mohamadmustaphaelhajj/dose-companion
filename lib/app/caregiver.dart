@@ -40,6 +40,7 @@ final class HelpedPerson {
     required this.name,
     required this.doses,
     this.lastHeardFrom,
+    this.phone,
   });
   final String circleId;
   final String name;
@@ -48,7 +49,14 @@ final class HelpedPerson {
   /// When the patient's phone last reported in. Shown so stale data is never
   /// mistaken for certainty (spec 5.3).
   final DateTime? lastHeardFrom;
+
+  /// What their phone last said about delivering reminders (spec 7.3), or
+  /// null before its first report.
+  final PhoneHealth? phone;
 }
+
+/// "Mom's phone: notifications ✓, alarms ✓, battery ✓" (spec 7.3).
+typedef PhoneHealth = ({bool notifications, bool exactAlarms, bool battery});
 
 /// A family member's side (spec 4.2, 13): join with a code, then see the
 /// person they help. Code-only sign-in for now (owner decision pending on
@@ -126,15 +134,24 @@ class CaregiverService {
       );
     }
     DateTime? heard;
+    PhoneHealth? phone;
     for (final h in snap['health']!) {
       final t = DateTime.tryParse(h['reported_at'] as String? ?? '');
-      if (t != null && (heard == null || t.isAfter(heard))) heard = t.toUtc();
+      if (t != null && (heard == null || t.isAfter(heard))) {
+        heard = t.toUtc();
+        phone = (
+          notifications: h['notifications_enabled'] == true,
+          exactAlarms: h['exact_alarms_enabled'] == true,
+          battery: h['battery_optimized'] == false,
+        );
+      }
     }
     return HelpedPerson(
       circleId: circleId,
       name: patient['display_name']! as String,
       doses: doses,
       lastHeardFrom: heard,
+      phone: phone,
     );
   }
 }

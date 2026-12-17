@@ -42,6 +42,19 @@ class HelpedPersonScreen extends ConsumerWidget {
                 key: const Key('lastHeard'),
                 style: theme.textTheme.bodyLarge,
               ),
+              if (person.phone case final phone?) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  key: const Key('phoneHealth'),
+                  spacing: 16,
+                  runSpacing: 4,
+                  children: [
+                    _Check(l10n.healthNotifications, phone.notifications),
+                    _Check(l10n.healthAlarms, phone.exactAlarms),
+                    _Check(l10n.healthBattery, phone.battery),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               if (person.doses.isEmpty)
                 Text(l10n.helpedEmpty, style: theme.textTheme.titleMedium),
@@ -92,6 +105,31 @@ class _DoseRow extends StatelessWidget {
         DoseStatus.skipped => l10n.statusSkipped,
         DoseStatus.unsure => l10n.statusUnsure,
       }),
+    );
+  }
+}
+
+/// One item of the phone checklist: a check, or a warning to fix.
+class _Check extends StatelessWidget {
+  const _Check(this.label, this.ok);
+  final String label;
+  final bool ok;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = ok ? theme.colorScheme.primary : theme.colorScheme.error;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          ok ? Icons.check_circle : Icons.warning_amber,
+          color: color,
+          semanticLabel: ok ? null : '!',
+        ),
+        const SizedBox(width: 4),
+        Text(label, style: theme.textTheme.bodyLarge),
+      ],
     );
   }
 }

@@ -56,6 +56,17 @@ class CareRepository {
     return id;
   }
 
+  /// A small per-install value, such as the chosen language.
+  Future<String?> setting(String key) async => (await (_db.select(
+    _db.localSettings,
+  )..where((s) => s.key.equals(key))).getSingleOrNull())?.value;
+
+  Future<void> putSetting(String key, String value) => _db
+      .into(_db.localSettings)
+      .insertOnConflictUpdate(
+        LocalSettingsCompanion.insert(key: key, value: value),
+      );
+
   static const _snoozePrefix = 'snooze:';
 
   /// Remembers that reminders for [slotKey] wait until [until] (spec 7.2).

@@ -33,8 +33,10 @@ Future<void> onReminderActionInBackground(NotificationResponse response) async {
       now,
     );
     if (!changed) return;
+    final repo = CareRepository(db);
     final l10n = lookupAppLocalizations(
-      initialLocale(PlatformDispatcher.instance.locales),
+      storedLocale(await repo.setting(localeSettingKey)) ??
+          initialLocale(PlatformDispatcher.instance.locales),
     );
     final gateway = LocalNotificationsGateway();
     await gateway.init(reminderLabels(l10n));

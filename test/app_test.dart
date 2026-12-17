@@ -70,4 +70,31 @@ void main() {
     );
     expect(initialLocale(const [Locale('de')]), const Locale('en'));
   });
+
+  testWidgets('a chosen language is remembered after restart', (tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('en')];
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final db = memoryDb();
+    addTearDown(db.close);
+    final clock = TestClock(DateTime.utc(2026, 12, 16, 17));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: testOverrides(db, clock),
+        child: const DoseCompanionApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await switchTo(tester, 'ar');
+
+    // A fresh app on the same phone storage.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: testOverrides(db, clock),
+        child: const DoseCompanionApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('اليوم'), findsOneWidget);
+  });
 }
