@@ -52,5 +52,18 @@
   "batteryTitle": "Des rappels à l’heure",
   "batteryBody": "Ce téléphone peut mettre Dose Companion en pause pour économiser la batterie, ce qui peut retarder les rappels. Autorisez-le à fonctionner en arrière-plan.",
   "batteryPhoneSettings": "Certains téléphones ont aussi leurs propres réglages de batterie. Si les rappels arrivent encore en retard, cherchez-y Dose Companion et choisissez « Aucune restriction ».",
-  "batteryButton": "Autoriser"
+  "batteryButton": "Autoriser",
+  "familyTitle": "Famille",
+  "familyIntro": "Les proches que vous ajoutez peuvent voir vos prises et vous aider à suivre votre traitement. Vous pouvez retirer quelqu’un à tout moment.",
+  "familyAdd": "Ajouter un proche",
+  "familyNone": "Personne d’autre ne voit vos prises pour l’instant.",
+  "familyRemove": "Retirer",
+  "familyRemoveTitle": "Retirer {name} ?",
+  "familyRemoveBody": "Cette personne ne verra plus vos prises. Vous pourrez l’ajouter de nouveau avec un nouveau code.",
+  "familyCodeTitle": "Votre code",
+  "familyCodeBody": "Votre proche saisit ce code dans Dose Companion sur son téléphone. Il fonctionne une seule fois, pendant 24 heures.",
+  "familyCopy": "Copier",
+  "familyDone": "Terminé",
+  "familyOffline": "Cette action nécessite Internet. Vérifiez la connexion et réessayez. Vos prises et vos rappels fonctionnent toujours.",
+  "retry": "Réessayer"
 }

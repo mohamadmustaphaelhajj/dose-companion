@@ -236,5 +236,62 @@
   "batteryButton": "Allow",
   "@batteryButton": {
     "description": "Opens the system question to let the app run in the background."
+  },
+  "familyTitle": "Family",
+  "@familyTitle": {
+    "description": "Family screen title and Today button tooltip."
+  },
+  "familyIntro": "Family members you add can see your doses and help you stay on track. You can remove anyone at any time.",
+  "@familyIntro": {
+    "description": "Explains what family members can see."
+  },
+  "familyAdd": "Add a family member",
+  "@familyAdd": {
+    "description": "Button: create an invite code for a caregiver."
+  },
+  "familyNone": "No one else can see your doses yet.",
+  "@familyNone": {
+    "description": "Shown when no caregiver has access."
+  },
+  "familyRemove": "Remove",
+  "@familyRemove": {
+    "description": "Button: remove a caregiver's access."
+  },
+  "familyRemoveTitle": "Remove {name}?",
+  "@familyRemoveTitle": {
+    "description": "Confirm removing a caregiver.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "familyRemoveBody": "They will no longer see your doses. You can add them again later with a new code.",
+  "@familyRemoveBody": {
+    "description": "What removing means."
+  },
+  "familyCodeTitle": "Your code",
+  "@familyCodeTitle": {
+    "description": "Title of the invite code dialog."
+  },
+  "familyCodeBody": "Your family member enters this code in Dose Companion on their phone. It works once, for 24 hours.",
+  "@familyCodeBody": {
+    "description": "How the invite code is used."
+  },
+  "familyCopy": "Copy",
+  "@familyCopy": {
+    "description": "Copy the code."
+  },
+  "familyDone": "Done",
+  "@familyDone": {
+    "description": "Close the code dialog."
+  },
+  "familyOffline": "This needs the internet. Check the connection and try again. Your doses and reminders still work.",
+  "@familyOffline": {
+    "description": "Shown when the family screen cannot reach the server."
+  },
+  "retry": "Try again",
+  "@retry": {
+    "description": "Retry button."
   }
 }

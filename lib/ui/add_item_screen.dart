@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../app/providers.dart';
 import '../data/local/care_repository.dart';
 import '../l10n/generated/app_localizations.dart';
-import 'locale.dart';
 import 'today_screen.dart' show formatLocalTime;
 
 /// Manual entry: a name, an optional strength, and daily reminder times.
@@ -145,12 +144,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     try {
       final repo = ref.read(repositoryProvider);
       final now = ref.read(clockProvider)();
-      final patient = await repo.ensurePatient(
-        displayName: l10n.meName,
-        language: ref.read(localeProvider).languageCode,
-        timeZone: await ref.read(deviceZoneProvider)(),
-        now: now,
-      );
+      final patient = await ref.read(patientEnsurerProvider)();
       await repo.addItem(
         NewItem(
           displayName: _name.text,
