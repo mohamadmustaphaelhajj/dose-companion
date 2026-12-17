@@ -754,5 +754,57 @@
   "scanNothing": "Couldn’t read this label. Try again in good light, or type it in.",
   "@scanNothing": {
     "description": "Nothing useful was read"
+  },
+  "lockedTitle": "How often: set by the label",
+  "@lockedTitle": {
+    "description": "Title of the label-locked schedule card"
+  },
+  "lockedTimesPerDay": "{n, plural, =1{Once a day} =2{Twice a day} other{{n} times a day}}",
+  "@lockedTimesPerDay": {
+    "description": "How often, from the label",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lockedEveryHours": "Every {n} hours",
+  "@lockedEveryHours": {
+    "description": "How often, from the label",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lockedExplain": "You can move the times, but not add or remove doses. For a new prescription, scan the new label.",
+  "@lockedExplain": {
+    "description": "Explains the label-locked schedule when adding"
+  },
+  "lockedExplainEdit": "You can move the times. To change how often, stop this medication and add it again by scanning the new label.",
+  "@lockedExplainEdit": {
+    "description": "Explains the label-locked schedule when changing times"
+  },
+  "lockedTooClose": "Those times are too close together. Keep at least {n} hours between doses.",
+  "@lockedTooClose": {
+    "description": "Error: a moved time breaks the label spacing",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "unlockSchedule": "Not what the label says? Choose myself",
+  "@unlockSchedule": {
+    "description": "Button: drop the label schedule and choose times by hand"
+  },
+  "moveTime": "Change {time}",
+  "@moveTime": {
+    "description": "Tooltip/label: change one time",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
   }
 }

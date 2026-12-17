@@ -1,5 +1,6 @@
 import 'package:dose_companion/data/local/care_repository.dart';
 import 'package:dose_companion/data/local/database.dart';
+import 'package:domain/domain.dart';
 import 'package:dose_companion/ui/app.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -133,5 +134,156 @@ void main() {
     await scan(tester);
     expect(scanner.reads, 2);
     expect(field(tester, 'nameField'), 'Typed');
+  });
+
+  /// Picks [hour]:[minute] (24-hour) in the open time picker by typing.
+  Future<void> pickTime(WidgetTester tester, int hour, int minute) async {
+    await tester.tap(find.byTooltip('Switch to text input mode'));
+    await tester.pumpAndSettle();
+    final dialog = find.byType(Dialog);
+    final fields = find.descendant(
+      of: dialog,
+      matching: find.byType(TextField),
+    );
+    final h12 = hour % 12 == 0 ? 12 : hour % 12;
+    await tester.enterText(fields.at(0), '$h12');
+    await tester.enterText(fields.at(1), minute.toString().padLeft(2, '0'));
+    await tester.tap(
+      find.descendant(of: dialog, matching: find.text(hour < 12 ? 'AM' : 'PM')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> showLocked(WidgetTester tester) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('lockedSchedule')),
+      200,
+      scrollable: formScrollable(),
+    );
+  }
+
+  Future<void> tapTime(WidgetTester tester, String key) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(Key(key)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key(key)));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a label that says how often locks the number of doses', (
+    tester,
+  ) async {
+    scanner = FakeLabelScanner(_label);
+    await openAdd(tester);
+    await scan(tester);
+    await showLocked(tester);
+    expect(find.byKey(const Key('lockedSchedule')), findsOneWidget);
+    expect(find.text('Twice a day'), findsOneWidget);
+    expect(find.byKey(const Key('addTimeButton')), findsNothing);
+    expect(find.byTooltip('Remove 8:00 AM'), findsNothing);
+    expect(find.byKey(const Key('repeat-weekly')), findsNothing);
+
+    // Too close for twice a day: refused with the reason.
+    await tapTime(tester, 'time-20:00');
+    await pickTime(tester, 10, 0);
+    expect(
+      find.text(
+        'Those times are too close together. '
+        'Keep at least 6 hours between doses.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('time-20:00')), findsOneWidget);
+
+    // Moving within the spacing is fine.
+    await tapTime(tester, 'time-20:00');
+    await pickTime(tester, 18, 30);
+    expect(find.byKey(const Key('time-18:30')), findsOneWidget);
+    expect(find.byKey(const Key('time-20:00')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('saveButton')));
+    await tester.pumpAndSettle();
+    final planned = (await CareRepository(db).plannedItems()).single;
+    final schedule = planned.versions.single;
+    expect(schedule.lockedPattern, isTrue);
+    expect(schedule.times.map((t) => '$t'), ['08:00', '18:30']);
+  });
+
+  testWidgets('every 8 hours: moving one time moves them all', (tester) async {
+    scanner = FakeLabelScanner(
+      'Fictimycin 250 mg\nTake 1 capsule every 8 hours',
+    );
+    await openAdd(tester);
+    await scan(tester);
+    await showLocked(tester);
+    expect(find.text('Every 8 hours'), findsOneWidget);
+    for (final t in ['08:00', '16:00', '00:00']) {
+      expect(find.byKey(Key('time-$t')), findsOneWidget);
+    }
+    await tapTime(tester, 'time-08:00');
+    await pickTime(tester, 7, 0);
+    for (final t in ['07:00', '15:00', '23:00']) {
+      expect(find.byKey(Key('time-$t')), findsOneWidget);
+    }
+    await tester.tap(find.byKey(const Key('saveButton')));
+    await tester.pumpAndSettle();
+    final schedule = (await CareRepository(
+      db,
+    ).plannedItems()).single.versions.single;
+    expect(schedule.pattern, SchedulePattern.everyNHours);
+    expect(schedule.intervalHours, 8);
+    expect(schedule.lockedPattern, isTrue);
+  });
+
+  testWidgets('the person can drop a misread schedule and choose', (
+    tester,
+  ) async {
+    scanner = FakeLabelScanner(_label);
+    await openAdd(tester);
+    await scan(tester);
+    await showLocked(tester);
+    // Lift it clear of the pinned Save bar before tapping.
+    await tester.drag(formScrollable(), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('unlockSchedule')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lockedSchedule')), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('time-08:00')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Remove 8:00 AM'), findsOneWidget);
+    expect(find.byKey(const Key('addTimeButton')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('saveButton')));
+    await tester.pumpAndSettle();
+    final schedule = (await CareRepository(
+      db,
+    ).plannedItems()).single.versions.single;
+    expect(schedule.lockedPattern, isFalse);
+  });
+
+  testWidgets('changing times later keeps the label lock', (tester) async {
+    scanner = FakeLabelScanner(_label);
+    await openAdd(tester);
+    await scan(tester);
+    await tester.tap(find.byKey(const Key('saveButton')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('medicationsButton')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('changeTimes-'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await showLocked(tester);
+    expect(find.byKey(const Key('unlockSchedule')), findsNothing);
+    expect(find.byKey(const Key('addTimeButton')), findsNothing);
+    expect(find.byTooltip('Remove 8:00 AM'), findsNothing);
   });
 }

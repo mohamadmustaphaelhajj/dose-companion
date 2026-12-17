@@ -73,19 +73,23 @@ final class Schedule {
   /// Minimum gap between consecutive doses that a locked daily pattern allows:
   /// half the even spacing (twice daily: 6 h; three times: 4 h; four: 3 h).
   /// Null when the pattern has no spacing constraint.
-  Duration? get minimumSpacing {
-    if (!lockedPattern) return null;
-    return switch (pattern) {
-      SchedulePattern.everyNHours => Duration(hours: intervalHours!),
-      SchedulePattern.dailyTimes ||
-      SchedulePattern.weekly ||
-      SchedulePattern.everyNDays =>
-        times.length > 1
-            ? Duration(minutes: 24 * 60 ~/ times.length ~/ 2)
-            : null,
-      SchedulePattern.asNeeded => null,
-    };
-  }
+  Duration? get minimumSpacing => lockedPattern
+      ? lockedSpacing(pattern, times.length, intervalHours: intervalHours)
+      : null;
+
+  /// The spacing a label-locked [pattern] with [doses] a day enforces.
+  static Duration? lockedSpacing(
+    SchedulePattern pattern,
+    int doses, {
+    int? intervalHours,
+  }) => switch (pattern) {
+    SchedulePattern.everyNHours => Duration(hours: intervalHours!),
+    SchedulePattern.dailyTimes ||
+    SchedulePattern.weekly ||
+    SchedulePattern.everyNDays =>
+      doses > 1 ? Duration(minutes: 24 * 60 ~/ doses ~/ 2) : null,
+    SchedulePattern.asNeeded => null,
+  };
 
   /// The gap the double-dose guard treats as "too soon": half the normal gap
   /// between doses (decision 10). Null for as-needed items without a confirmed
@@ -135,8 +139,14 @@ final class Schedule {
   /// Returns null when valid, or the smallest violating gap.
   Duration? spacingViolation(List<LocalTime> candidate) {
     final minimum = minimumSpacing;
-    if (minimum == null || candidate.length < 2) return null;
-    final sorted = _sortedTimes(candidate);
+    return minimum == null ? null : gapBelow(candidate, minimum);
+  }
+
+  /// The smallest gap between consecutive [times] (around midnight too) that
+  /// is shorter than [minimum], or null when every gap is long enough.
+  static Duration? gapBelow(List<LocalTime> times, Duration minimum) {
+    if (times.length < 2) return null;
+    final sorted = _sortedTimes(times);
     Duration? worst;
     for (var i = 0; i < sorted.length; i++) {
       final a = sorted[i];

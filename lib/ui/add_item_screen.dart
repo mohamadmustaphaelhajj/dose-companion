@@ -16,9 +16,9 @@ import 'today_screen.dart' show formatLocalTime;
 class AddItemScreen extends ConsumerStatefulWidget {
   const AddItemScreen({super.key, this.onSave, this.editing});
 
-  /// Changing the times of an existing medication on this phone. Name and
-  /// strength are shown but not editable here.
-  final (ItemRow, List<LocalTime>)? editing;
+  /// Changing the times of an existing medication on this phone, with its
+  /// current schedule. Name and strength are shown but not editable here.
+  final (ItemRow, Schedule)? editing;
 
   /// Saves somewhere other than this phone (a family member adding for a
   /// parent). Null saves locally for this phone's patient.
@@ -33,9 +33,16 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   final _name = TextEditingController();
   final _strength = TextEditingController();
   late final List<LocalTime> _times = [
-    ...?widget.editing?.$2,
+    ...?widget.editing?.$2.times,
     if (widget.editing == null) const LocalTime(8, 0),
   ];
+
+  /// How often comes from the label (spec 6.8): times can move, but doses
+  /// can't be added or removed and the spacing must hold.
+  late var _locked = widget.editing?.$2.lockedPattern ?? false;
+
+  /// For a label that says "every N hours": moving one time moves them all.
+  late int? _everyHours = widget.editing?.$2.intervalHours;
 
   @override
   void initState() {
@@ -133,10 +140,14 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
                     InputChip(
                       key: Key('time-$t'),
                       label: Text(formatLocalTime(context, t)),
+                      tooltip: l10n.moveTime(formatLocalTime(context, t)),
+                      onPressed: () => _moveTime(t),
                       deleteButtonTooltipMessage: l10n.removeTime(
                         formatLocalTime(context, t),
                       ),
-                      onDeleted: () => setState(() => _times.remove(t)),
+                      onDeleted: _locked
+                          ? null
+                          : () => setState(() => _times.remove(t)),
                     ),
                 ],
               ),
@@ -149,15 +160,33 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
                   ),
                 ),
               const SizedBox(height: 8),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: OutlinedButton.icon(
-                  key: const Key('addTimeButton'),
-                  onPressed: _addTime,
-                  icon: const Icon(Icons.schedule),
-                  label: Text(l10n.addTime),
+              if (_locked)
+                _LockedCard(
+                  howOften: _everyHours != null
+                      ? l10n.lockedEveryHours(_everyHours!)
+                      : l10n.lockedTimesPerDay(_times.length),
+                  explain: widget.editing == null
+                      ? l10n.lockedExplain
+                      : l10n.lockedExplainEdit,
+                  onUnlock: widget.editing == null
+                      ? () => setState(() {
+                          _locked = false;
+                          _everyHours = null;
+                          _pattern = SchedulePattern.dailyTimes;
+                          _timesError = null;
+                        })
+                      : null,
+                )
+              else
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    key: const Key('addTimeButton'),
+                    onPressed: _addTime,
+                    icon: const Icon(Icons.schedule),
+                    label: Text(l10n.addTime),
+                  ),
                 ),
-              ),
             ],
             if (widget.editing == null) ..._repeatAndPriority(context, l10n),
             const SizedBox(height: 24),
@@ -185,129 +214,137 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
     return [
-      const SizedBox(height: 24),
-      Text(l10n.repeatLabel, style: theme.textTheme.titleMedium),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final (pattern, label) in [
-            (SchedulePattern.dailyTimes, l10n.repeatDaily),
-            (SchedulePattern.weekly, l10n.repeatWeekdays),
-            (SchedulePattern.everyNDays, l10n.repeatEveryFewDays),
-            (SchedulePattern.asNeeded, l10n.repeatAsNeeded),
-          ])
-            ChoiceChip(
-              key: Key('repeat-${pattern.name}'),
-              label: Text(label),
-              selected: _pattern == pattern,
-              onSelected: (_) => setState(() {
-                _pattern = pattern;
-                _daysError = null;
-              }),
-            ),
-        ],
-      ),
-      if (_pattern == SchedulePattern.weekly) ...[
-        const SizedBox(height: 12),
+      if (!_locked) ...[
+        const SizedBox(height: 24),
+        Text(l10n.repeatLabel, style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (var d = 1; d <= 7; d++)
-              FilterChip(
-                key: Key('weekday-$d'),
-                label: Text(weekdayName(locale, d)),
-                selected: _weekdays.contains(d),
-                onSelected: (on) => setState(() {
-                  on ? _weekdays.add(d) : _weekdays.remove(d);
+            for (final (pattern, label) in [
+              (SchedulePattern.dailyTimes, l10n.repeatDaily),
+              (SchedulePattern.weekly, l10n.repeatWeekdays),
+              (SchedulePattern.everyNDays, l10n.repeatEveryFewDays),
+              (SchedulePattern.asNeeded, l10n.repeatAsNeeded),
+            ])
+              ChoiceChip(
+                key: Key('repeat-${pattern.name}'),
+                label: Text(label),
+                selected: _pattern == pattern,
+                onSelected: (_) => setState(() {
+                  _pattern = pattern;
                   _daysError = null;
                 }),
               ),
           ],
         ),
-      ],
-      if (_pattern == SchedulePattern.everyNDays) ...[
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            IconButton.outlined(
-              key: const Key('fewerDays'),
-              tooltip: l10n.fewerDays,
-              onPressed: _everyN > 2 ? () => setState(() => _everyN--) : null,
-              icon: const Icon(Icons.remove),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              l10n.repeatEveryN(_everyN),
-              key: const Key('everyN'),
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(width: 12),
-            IconButton.outlined(
-              key: const Key('moreDays'),
-              tooltip: l10n.moreDays,
-              onPressed: _everyN < 30 ? () => setState(() => _everyN++) : null,
-              icon: const Icon(Icons.add),
-            ),
-          ],
-        ),
-      ],
-      if (_pattern == SchedulePattern.asNeeded) ...[
-        const SizedBox(height: 8),
-        Text(l10n.whenNeededNoReminders, style: theme.textTheme.bodyLarge),
-        CheckboxListTile(
-          key: const Key('labelHours'),
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: Text(l10n.asNeededHoursToggle),
-          value: _labelHours,
-          onChanged: (v) => setState(() => _labelHours = v ?? false),
-        ),
-        if (_labelHours)
-          _Stepper(
-            valueKey: const Key('hoursApart'),
-            text: l10n.asNeededHoursApart(_hoursApart),
-            lessTooltip: l10n.fewerHours,
-            moreTooltip: l10n.moreHours,
-            onLess: _hoursApart > 1
-                ? () => setState(() => _hoursApart--)
-                : null,
-            onMore: _hoursApart < 24
-                ? () => setState(() => _hoursApart++)
-                : null,
-            lessKey: const Key('fewerHours'),
-            moreKey: const Key('moreHours'),
+        if (_pattern == SchedulePattern.weekly) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var d = 1; d <= 7; d++)
+                FilterChip(
+                  key: Key('weekday-$d'),
+                  label: Text(weekdayName(locale, d)),
+                  selected: _weekdays.contains(d),
+                  onSelected: (on) => setState(() {
+                    on ? _weekdays.add(d) : _weekdays.remove(d);
+                    _daysError = null;
+                  }),
+                ),
+            ],
           ),
-        CheckboxListTile(
-          key: const Key('labelMax'),
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: Text(l10n.asNeededMaxToggle),
-          value: _labelMax,
-          onChanged: (v) => setState(() => _labelMax = v ?? false),
-        ),
-        if (_labelMax)
-          _Stepper(
-            valueKey: const Key('maxPerDay'),
-            text: l10n.asNeededMaxPerDay(_maxPerDay),
-            lessTooltip: l10n.fewerDoses,
-            moreTooltip: l10n.moreDoses,
-            onLess: _maxPerDay > 1 ? () => setState(() => _maxPerDay--) : null,
-            onMore: _maxPerDay < 12 ? () => setState(() => _maxPerDay++) : null,
-            lessKey: const Key('fewerDoses'),
-            moreKey: const Key('moreDoses'),
+        ],
+        if (_pattern == SchedulePattern.everyNDays) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              IconButton.outlined(
+                key: const Key('fewerDays'),
+                tooltip: l10n.fewerDays,
+                onPressed: _everyN > 2 ? () => setState(() => _everyN--) : null,
+                icon: const Icon(Icons.remove),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                l10n.repeatEveryN(_everyN),
+                key: const Key('everyN'),
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(width: 12),
+              IconButton.outlined(
+                key: const Key('moreDays'),
+                tooltip: l10n.moreDays,
+                onPressed: _everyN < 30
+                    ? () => setState(() => _everyN++)
+                    : null,
+                icon: const Icon(Icons.add),
+              ),
+            ],
+          ),
+        ],
+        if (_pattern == SchedulePattern.asNeeded) ...[
+          const SizedBox(height: 8),
+          Text(l10n.whenNeededNoReminders, style: theme.textTheme.bodyLarge),
+          CheckboxListTile(
+            key: const Key('labelHours'),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(l10n.asNeededHoursToggle),
+            value: _labelHours,
+            onChanged: (v) => setState(() => _labelHours = v ?? false),
+          ),
+          if (_labelHours)
+            _Stepper(
+              valueKey: const Key('hoursApart'),
+              text: l10n.asNeededHoursApart(_hoursApart),
+              lessTooltip: l10n.fewerHours,
+              moreTooltip: l10n.moreHours,
+              onLess: _hoursApart > 1
+                  ? () => setState(() => _hoursApart--)
+                  : null,
+              onMore: _hoursApart < 24
+                  ? () => setState(() => _hoursApart++)
+                  : null,
+              lessKey: const Key('fewerHours'),
+              moreKey: const Key('moreHours'),
+            ),
+          CheckboxListTile(
+            key: const Key('labelMax'),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(l10n.asNeededMaxToggle),
+            value: _labelMax,
+            onChanged: (v) => setState(() => _labelMax = v ?? false),
+          ),
+          if (_labelMax)
+            _Stepper(
+              valueKey: const Key('maxPerDay'),
+              text: l10n.asNeededMaxPerDay(_maxPerDay),
+              lessTooltip: l10n.fewerDoses,
+              moreTooltip: l10n.moreDoses,
+              onLess: _maxPerDay > 1
+                  ? () => setState(() => _maxPerDay--)
+                  : null,
+              onMore: _maxPerDay < 12
+                  ? () => setState(() => _maxPerDay++)
+                  : null,
+              lessKey: const Key('fewerDoses'),
+              moreKey: const Key('moreDoses'),
+            ),
+        ],
+        if (_daysError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _daysError!,
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
           ),
       ],
-      if (_daysError != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(
-            _daysError!,
-            style: TextStyle(color: theme.colorScheme.error),
-          ),
-        ),
       if (_pattern != SchedulePattern.asNeeded) ...[
         const SizedBox(height: 24),
         Text(l10n.priorityLabel, style: theme.textTheme.titleMedium),
@@ -343,6 +380,11 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     final draft = LabelParser.parse(text);
     setState(() {
       _draft = draft;
+      _locked = false;
+      _everyHours = null;
+      if (_pattern == SchedulePattern.everyNHours) {
+        _pattern = SchedulePattern.dailyTimes;
+      }
       if (draft.name != null) _name.text = draft.name!;
       if (draft.strength != null) _strength.text = draft.strength!;
       final timing = draft.timing;
@@ -351,16 +393,21 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
         _pattern = SchedulePattern.asNeeded;
         return;
       }
+      final hours = timing.everyNHours;
       final times = switch (timing) {
         ParsedTiming(:final timesPerDay?) => _spread[timesPerDay],
-        ParsedTiming(:final everyNHours?)
-            when 24 % everyNHours == 0 &&
-                24 ~/ everyNHours <= Schedule.maxTimesPerDay =>
-          Schedule.everyNHoursTimes(const LocalTime(8, 0), everyNHours)..sort(),
+        ParsedTiming(everyNHours: final n?)
+            when 24 % n == 0 && 24 ~/ n <= Schedule.maxTimesPerDay =>
+          Schedule.everyNHoursTimes(const LocalTime(8, 0), n)..sort(),
         _ => null,
       };
       if (times == null) return;
-      _pattern = SchedulePattern.dailyTimes;
+      // The label decides how often (spec 6.8); the person picks the times.
+      _locked = true;
+      _everyHours = hours;
+      _pattern = hours != null
+          ? SchedulePattern.everyNHours
+          : SchedulePattern.dailyTimes;
       _timesError = null;
       _times
         ..clear()
@@ -377,6 +424,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   };
 
   Repeat get _repeat => switch (_pattern) {
+    SchedulePattern.everyNHours => Repeat.everyNHours(_everyHours!),
     SchedulePattern.weekly => Repeat.weekdays({..._weekdays}),
     SchedulePattern.everyNDays => Repeat.everyNDays(_everyN),
     SchedulePattern.asNeeded => Repeat.asNeeded(
@@ -385,6 +433,43 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     ),
     _ => const Repeat.daily(),
   };
+
+  /// Moves one time. Under a label's "every N hours" every time moves with
+  /// it; under "N times a day" the label's spacing must still hold.
+  Future<void> _moveTime(LocalTime from) async {
+    final l10n = AppLocalizations.of(context);
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: from.hour, minute: from.minute),
+    );
+    if (picked == null || !mounted) return;
+    final to = LocalTime(picked.hour, picked.minute);
+    if (to == from) return;
+    final hours = _locked ? _everyHours : null;
+    final next = hours != null
+        ? (Schedule.everyNHoursTimes(to, hours)..sort())
+        : ([..._times.where((t) => t != from), to]..sort());
+    setState(() {
+      if (hours == null && _times.contains(to)) {
+        _timesError = l10n.timeExists;
+        return;
+      }
+      if (_locked && hours == null) {
+        final minimum = Schedule.lockedSpacing(
+          SchedulePattern.dailyTimes,
+          next.length,
+        );
+        if (minimum != null && Schedule.gapBelow(next, minimum) != null) {
+          _timesError = l10n.lockedTooClose(minimum.inHours);
+          return;
+        }
+      }
+      _timesError = null;
+      _times
+        ..clear()
+        ..addAll(next);
+    });
+  }
 
   Future<void> _addTime() async {
     final l10n = AppLocalizations.of(context);
@@ -428,6 +513,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
       priority: _priority,
       directionsText: _draft?.directions,
       din: _draft?.din,
+      lockedPattern: _locked,
     );
     final editing = widget.editing;
     if (editing != null) {
@@ -525,6 +611,65 @@ class _Stepper extends StatelessWidget {
 }
 
 /// What the label said, verbatim, with a reminder to check (spec 9.1).
+/// "How often: set by the label — Twice a day", with what can still change.
+class _LockedCard extends StatelessWidget {
+  const _LockedCard({
+    required this.howOften,
+    required this.explain,
+    this.onUnlock,
+  });
+  final String howOften;
+  final String explain;
+  final VoidCallback? onUnlock;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Card(
+      key: const Key('lockedSchedule'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.lock_outline),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.lockedTitle,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              howOften,
+              key: const Key('lockedHowOften'),
+              style: theme.textTheme.titleLarge,
+            ),
+            const SizedBox(height: 4),
+            Text(explain, style: theme.textTheme.bodyLarge),
+            if (onUnlock != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  key: const Key('unlockSchedule'),
+                  onPressed: onUnlock,
+                  child: Text(l10n.unlockSchedule),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _DraftCard extends StatelessWidget {
   const _DraftCard({required this.draft});
   final LabelDraft draft;

@@ -225,6 +225,7 @@ class CaregiverService {
       timeZone: person.timeZone,
       now: now,
       times: item.times,
+      locked: item.lockedPattern,
     );
     try {
       await _remote.upsertItems([
@@ -256,8 +257,9 @@ class CaregiverService {
           'item_id': itemId,
           'version': 1,
           'pattern': CareRepository.patternNames[schedule.pattern],
-          'locked_pattern': false,
+          'locked_pattern': schedule.lockedPattern,
           'times': [for (final t in schedule.times) t.toString()],
+          'interval_hours': schedule.intervalHours,
           'days_of_week': schedule.daysOfWeek.toList()..sort(),
           'every_n_days': schedule.everyNDays,
           'anchor_date': schedule.anchorDate?.toString(),
