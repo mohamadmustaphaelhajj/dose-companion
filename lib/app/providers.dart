@@ -16,6 +16,7 @@ import '../reminders/reminder_service.dart';
 import '../reminders/reminder_text.dart';
 import '../scan/din_lookup.dart';
 import '../scan/label_scanner.dart';
+import '../scan/live_label_reader.dart';
 import '../ui/locale.dart';
 import 'caregiver.dart';
 import 'family.dart';
@@ -38,6 +39,11 @@ final journalProvider = Provider<DoseJournal>(
 
 /// DIN hint while reviewing a scanned label. Tests override this.
 final dinLookupProvider = Provider<DinLookup>((ref) => HealthCanadaDinLookup());
+
+/// Live label reading for the dose-time bottle check. Tests override this.
+final liveLabelReaderProvider = Provider<LiveLabelReader>(
+  (ref) => MlKitLiveLabelReader(),
+);
 
 /// Label reading. Tests override this with a fake.
 final labelScannerProvider = Provider<LabelScanner>(

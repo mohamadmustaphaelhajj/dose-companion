@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dose_companion/app/providers.dart';
 import 'package:domain/domain.dart';
 import 'package:dose_companion/data/local/database.dart';
@@ -5,6 +7,7 @@ import 'package:dose_companion/data/sync/remote_api.dart';
 import 'package:dose_companion/reminders/reminder_service.dart';
 import 'package:dose_companion/scan/din_lookup.dart';
 import 'package:dose_companion/scan/label_scanner.dart';
+import 'package:dose_companion/scan/live_label_reader.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -117,7 +120,11 @@ List<Override> testOverrides(
   bool onboarded = true,
   FakeLabelScanner? scanner,
   FakeDinLookup? din,
+  FakeLiveLabelReader? live,
 ]) => [
+  liveLabelReaderProvider.overrideWithValue(
+    live ?? FakeLiveLabelReader(CameraProblem.unavailable),
+  ),
   dinLookupProvider.overrideWithValue(din ?? FakeDinLookup()),
   if (onboarded) phoneRoleProvider.overrideWith(SetUpPatientPhone.new),
   labelScannerProvider.overrideWithValue(scanner ?? FakeLabelScanner()),
@@ -355,6 +362,57 @@ class FakeLabelScanner implements LabelScanner {
   Future<String?> readLabel() async {
     reads++;
     return text;
+  }
+}
+
+/// A live camera whose frames the test feeds as text. By default (in
+/// [testOverrides]) it can't start, so checks fall back to the photo.
+class FakeLiveLabelReader implements LiveLabelReader {
+  FakeLiveLabelReader([this.problem]);
+
+  /// Why opening fails; null opens a session.
+  CameraProblem? problem;
+  final sessions = <FakeLiveSession>[];
+
+  /// The `front` flag of each open, in order.
+  final opened = <bool>[];
+
+  FakeLiveSession get current => sessions.last;
+
+  @override
+  Future<LiveLabelSession> open({required bool front}) async {
+    opened.add(front);
+    if (problem case final p?) throw CameraStartException(p);
+    final session = FakeLiveSession();
+    sessions.add(session);
+    return session;
+  }
+}
+
+class FakeLiveSession implements LiveLabelSession {
+  final _texts = StreamController<String>.broadcast();
+  var closed = false;
+
+  /// One frame's text.
+  void frame(String text) {
+    if (!closed) _texts.add(text);
+  }
+
+  @override
+  Stream<String> get texts => _texts.stream;
+
+  @override
+  bool get canSwitch => true;
+
+  @override
+  Widget preview() =>
+      const ColoredBox(key: Key('livePreview'), color: Color(0xFF202020));
+
+  @override
+  Future<void> close() async {
+    if (closed) return;
+    closed = true;
+    await _texts.close();
   }
 }
 
