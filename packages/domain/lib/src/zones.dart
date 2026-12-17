@@ -38,6 +38,13 @@ abstract final class Zones {
     return LocalDate(local.year, local.month, local.day);
   }
 
+  /// The local clock time of [instant] in [zoneId].
+  static LocalTime timeOf(DateTime instant, String zoneId) {
+    init();
+    final local = tz.TZDateTime.from(instant, _location(zoneId));
+    return LocalTime(local.hour, local.minute);
+  }
+
   static tz.Location _location(String zoneId) =>
       zoneId == 'UTC' ? tz.UTC : tz.getLocation(zoneId);
 

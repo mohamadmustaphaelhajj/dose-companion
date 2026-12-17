@@ -154,6 +154,39 @@ class TodayService {
         }
       }
     }
+    // As-needed takes have no slots: list each take at the time it was
+    // taken (spec 6.2).
+    for (final item in planned) {
+      final schedule = item.versions.last;
+      if (schedule.pattern != SchedulePattern.asNeeded) continue;
+      final zone = schedule.timeZone;
+      final today = Zones.dateOf(now, zone);
+      final oldest = today.addDays(-days);
+      for (final take in _effectiveTakes(
+        await _journal.eventsForItem(item.itemId),
+      )) {
+        final date = Zones.dateOf(take.occurredAt, zone);
+        if (!date.isBefore(today) || date.isBefore(oldest)) continue;
+        (byDate[date] ??= []).add(
+          TodayEntry(
+            slot: DoseSlot(
+              itemId: item.itemId,
+              scheduleVersion: schedule.version,
+              date: date,
+              time: Zones.timeOf(take.occurredAt, zone),
+              scheduledAt: take.occurredAt,
+            ),
+            item: rows[item.itemId]!,
+            planned: item,
+            state: SlotState.derive(
+              [take],
+              now: now,
+              windowEnd: take.occurredAt,
+            ),
+          ),
+        );
+      }
+    }
     final dates = byDate.keys.toList()..sort((a, b) => b.compareTo(a));
     return [
       for (final date in dates)
