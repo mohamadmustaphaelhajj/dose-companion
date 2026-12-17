@@ -210,6 +210,51 @@ class FakeRemote implements RemoteApi {
     return [...people];
   }
 
+  final names = <String, String>{};
+
+  @override
+  Future<void> updateMyName(String personId, String displayName) async {
+    _check();
+    names[personId] = displayName;
+  }
+
+  /// Codes that join, and the error each other code returns.
+  final joinable = <String, String>{};
+  final joined = <(String, String)>[];
+  final helpedCircles = <String>[];
+  final snapshots = <String, Map<String, List<Map<String, Object?>>>>{};
+
+  @override
+  Future<Map<String, Object?>> redeemInvite({
+    required String code,
+    required String displayName,
+    required String language,
+    required String timeZone,
+  }) async {
+    _check();
+    final circle = joinable[code];
+    if (circle == null) return {'error': 'invalid_code'};
+    if (circle.startsWith('error:')) return {'error': circle.substring(6)};
+    joined.add((code, displayName));
+    helpedCircles.add(circle);
+    return {'circle_id': circle};
+  }
+
+  @override
+  Future<List<String>> caregiverCircles(String userId) async {
+    _check();
+    return [...helpedCircles];
+  }
+
+  @override
+  Future<Map<String, List<Map<String, Object?>>>> circleSnapshot(
+    String circleId,
+    DateTime since,
+  ) async {
+    _check();
+    return snapshots[circleId]!;
+  }
+
   @override
   Future<void> removeCaregiver(String personId) async {
     _check();

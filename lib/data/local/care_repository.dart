@@ -105,6 +105,21 @@ class CareRepository {
           );
   }
 
+  /// The patient's name as family sees it.
+  Future<String?> patientName() async => (await (_db.select(
+    _db.persons,
+  )..where((p) => p.role.equals('patient'))).getSingleOrNull())?.displayName;
+
+  /// Sets the name family members see. Synced to the server.
+  Future<void> renamePatient(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || trimmed.length > 80) {
+      throw ArgumentError.value(name, 'name');
+    }
+    return (_db.update(_db.persons)..where((p) => p.role.equals('patient')))
+        .write(PersonsCompanion(displayName: Value(trimmed)));
+  }
+
   /// Creates the phone's patient on first use (single-phone mode; joining a
   /// caregiver circle comes with sync).
   Future<LocalPatient> ensurePatient({
@@ -208,7 +223,8 @@ class CareRepository {
     for (final i in await _db.select(_db.items).get()) i.id: i,
   };
 
-  static const _patterns = {
+  /// Stored and server spellings of schedule patterns.
+  static const patternNames = {
     SchedulePattern.dailyTimes: 'daily_times',
     SchedulePattern.everyNHours: 'every_n_hours',
     SchedulePattern.weekly: 'weekly',
@@ -220,7 +236,7 @@ class CareRepository {
     id: newId(),
     itemId: s.itemId,
     version: s.version,
-    pattern: _patterns[s.pattern]!,
+    pattern: patternNames[s.pattern]!,
     lockedPattern: s.lockedPattern,
     times: jsonEncode([for (final t in s.times) t.toString()]),
     intervalHours: Value(s.intervalHours),
@@ -236,7 +252,7 @@ class CareRepository {
   Schedule _schedule(ScheduleRow r) => Schedule(
     itemId: r.itemId,
     version: r.version,
-    pattern: _patterns.entries.firstWhere((e) => e.value == r.pattern).key,
+    pattern: patternNames.entries.firstWhere((e) => e.value == r.pattern).key,
     timeZone: r.timeZone,
     effectiveFrom: r.effectiveFrom.toUtc(),
     lockedPattern: r.lockedPattern,

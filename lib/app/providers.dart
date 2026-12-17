@@ -14,6 +14,7 @@ import '../reminders/local_notifications.dart';
 import '../reminders/reminder_service.dart';
 import '../reminders/reminder_text.dart';
 import '../ui/locale.dart';
+import 'caregiver.dart';
 import 'family.dart';
 import 'today.dart';
 
@@ -186,4 +187,15 @@ final patientEnsurerProvider = Provider<Future<LocalPatient> Function()>(
 final familyProvider = FutureProvider<List<FamilyMember>>(
   (ref) =>
       ref.watch(familyServiceProvider).caregivers(ref.read(clockProvider)()),
+);
+
+final caregiverServiceProvider = Provider<CaregiverService>(
+  (ref) => CaregiverService(ref.watch(remoteApiProvider)),
+);
+
+/// People this phone's account helps, with today's doses. Invalidate to
+/// refresh.
+final helpedProvider = FutureProvider<List<HelpedPerson>>(
+  (ref) =>
+      ref.watch(caregiverServiceProvider).helped(ref.read(clockProvider)()),
 );
