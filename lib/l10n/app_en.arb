@@ -1002,5 +1002,41 @@
   "liveScanUse": "Use what you see now",
   "@liveScanUse": {
     "description": "Live setup scan: take the latest readable view without waiting"
+  },
+  "markTitle": "Mark the label",
+  "@markTitle": {
+    "description": "Tap-to-mark screen: markTitle"
+  },
+  "markHelp": "Tap the line with the medication name, then the line with the strength.",
+  "@markHelp": {
+    "description": "Tap-to-mark screen: markHelp"
+  },
+  "markHelpWords": "Tap the lines with the words that are only on this bottle, such as the brand and the product name.",
+  "@markHelpWords": {
+    "description": "Tap-to-mark screen: markHelpWords"
+  },
+  "markAsName": "This is the name",
+  "@markAsName": {
+    "description": "Tap-to-mark screen: markAsName"
+  },
+  "markAsStrength": "This is the strength",
+  "@markAsStrength": {
+    "description": "Tap-to-mark screen: markAsStrength"
+  },
+  "markClear": "Not this line",
+  "@markClear": {
+    "description": "Tap-to-mark screen: markClear"
+  },
+  "markDone": "Use what I marked",
+  "@markDone": {
+    "description": "Tap-to-mark screen: markDone"
+  },
+  "markOnPhoto": "Mark it on a photo",
+  "@markOnPhoto": {
+    "description": "Tap-to-mark screen: markOnPhoto"
+  },
+  "markNothing": "The phone found no text on that photo. Try again closer, in good light.",
+  "@markNothing": {
+    "description": "Tap-to-mark screen: markNothing"
   }
 }

@@ -29,8 +29,17 @@ void main() {
   Future<void> addMedication(WidgetTester tester, String name) async {
     await tester.tap(find.byKey(const Key('addMedication')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('nameField')), name);
-    await tester.enterText(find.byKey(const Key('strengthField')), '10 mg');
+    for (final (key, text) in [
+      ('nameField', name),
+      ('strengthField', '10 mg'),
+    ]) {
+      await tester.scrollUntilVisible(
+        find.byKey(Key(key)),
+        200,
+        scrollable: formScrollable(),
+      );
+      await tester.enterText(find.byKey(Key(key)), text);
+    }
     await tester.scrollUntilVisible(
       find.byKey(const Key('saveButton')),
       200,
