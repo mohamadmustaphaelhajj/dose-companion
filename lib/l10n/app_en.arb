@@ -394,5 +394,31 @@
   "healthBattery": "Battery",
   "@healthBattery": {
     "description": "Caregiver checklist of the patient's phone: healthBattery"
+  },
+  "helpedRecord": "Mark taken",
+  "@helpedRecord": {
+    "description": "Caregiver records a dose: helpedRecord"
+  },
+  "helpedRecordTitle": "Record {item} as taken?",
+  "@helpedRecordTitle": {
+    "description": "Caregiver records a dose: helpedRecordTitle",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "helpedRecordBody": "Only do this if you gave it, saw {name} take it, or they told you. It shows as recorded by you.",
+  "@helpedRecordBody": {
+    "description": "Caregiver records a dose: helpedRecordBody",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "helpedAlreadyTaken": "This dose is already recorded as taken.",
+  "@helpedAlreadyTaken": {
+    "description": "Caregiver records a dose: helpedAlreadyTaken"
   }
 }
