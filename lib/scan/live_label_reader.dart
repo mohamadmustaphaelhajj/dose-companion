@@ -32,7 +32,18 @@ abstract interface class LiveLabelReader {
   Future<LiveLabelSession> open({required bool front});
 }
 
+/// Counts for the phone check screen (spec 17): frames the camera
+/// delivered, frames read, and the time spent reading them.
+final class LiveStats {
+  var framesSeen = 0;
+  var framesRead = 0;
+  var readTime = Duration.zero;
+}
+
 abstract interface class LiveLabelSession {
+  /// Running counts since the session opened.
+  LiveStats get stats;
+
   /// The text read from each processed frame, in order.
   Stream<String> get texts;
 
@@ -107,6 +118,9 @@ class _MlKitSession implements LiveLabelSession {
   var _closed = false;
 
   @override
+  final stats = LiveStats();
+
+  @override
   final bool canSwitch;
 
   @override
@@ -115,12 +129,17 @@ class _MlKitSession implements LiveLabelSession {
   Future<void> start() => _controller.startImageStream(_onFrame);
 
   Future<void> _onFrame(CameraImage image) async {
+    stats.framesSeen++;
     if (_busy || _closed) return;
     final input = _inputImage(image);
     if (input == null) return;
     _busy = true;
+    final watch = Stopwatch()..start();
     try {
       final text = await _recognizer.processImage(input);
+      stats
+        ..framesRead += 1
+        ..readTime += watch.elapsed;
       if (!_closed) _texts.add(text.text);
     } on PlatformException {
       // One unreadable frame; the next one gets its turn.

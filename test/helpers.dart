@@ -393,6 +393,9 @@ class FakeLiveSession implements LiveLabelSession {
   final _texts = StreamController<String>.broadcast();
   var closed = false;
 
+  @override
+  final stats = LiveStats();
+
   /// One frame's text.
   void frame(String text) {
     if (!closed) _texts.add(text);

@@ -4,6 +4,7 @@ import 'package:domain/domain.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/benchmarks.dart';
 import '../app/providers.dart';
 import '../app/today.dart';
 import '../l10n/generated/app_localizations.dart';
@@ -69,6 +70,7 @@ class _LiveBottleScreenState extends ConsumerState<LiveBottleScreen>
   var _stuck = false;
   var _done = false;
   var _switching = false;
+  final _watch = Stopwatch()..start();
 
   @override
   void initState() {
@@ -163,6 +165,7 @@ class _LiveBottleScreenState extends ConsumerState<LiveBottleScreen>
       BottleNotConfirmed() => 'none',
     };
     if (_stability.add(key) != null && key != 'none') {
+      Benchmarks.bottleChecks.add(_watch.elapsed);
       _finish(LiveFound(result));
     }
   }

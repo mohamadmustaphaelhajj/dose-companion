@@ -2,6 +2,7 @@ import 'package:domain/domain.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/benchmarks.dart';
 import '../app/providers.dart';
 import '../app/today.dart';
 import '../l10n/generated/app_localizations.dart';
@@ -12,6 +13,7 @@ import 'family_screen.dart';
 import 'history_screen.dart';
 import 'live_bottle_screen.dart';
 import 'medications_screen.dart';
+import 'phone_check_screen.dart';
 import 'language_sheet.dart';
 
 /// Today's doses in time order (spec 6.5), with large Taken buttons.
@@ -98,7 +100,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
     final today = ref.watch(todayProvider);
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.todayTitle),
+        // Long-press: the phone check for testing (spec 17), out of the
+        // way of everyday use.
+        title: GestureDetector(
+          key: const Key('todayTitle'),
+          onLongPress: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const PhoneCheckScreen()),
+          ),
+          child: Text(l10n.todayTitle),
+        ),
         actions: [
           IconButton(
             key: const Key('historyButton'),
@@ -377,9 +387,11 @@ class _DoseCard extends ConsumerWidget {
     if (!context.mounted) return null;
     LiveCheckOutcome? outcome;
     try {
+      final starting = Stopwatch()..start();
       final session = await ref
           .read(liveLabelReaderProvider)
           .open(front: front);
+      Benchmarks.cameraStarts.add(starting.elapsed);
       if (!context.mounted) {
         await session.close();
         return null;
