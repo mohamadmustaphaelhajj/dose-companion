@@ -124,15 +124,34 @@ class SyncEngine {
         if (mine == null) {
           await _db.into(_db.items).insert(_itemFrom(r));
           itemsChanged = true;
-        } else if (mine.archivedAt == null && r['archived_at'] != null) {
-          await (_db.update(
-            _db.items,
-          )..where((i) => i.id.equals(mine.id))).write(
-            ItemsCompanion(
-              archivedAt: Value(DateTime.parse(r['archived_at']! as String)),
-            ),
-          );
-          itemsChanged = true;
+        } else {
+          if (mine.archivedAt == null && r['archived_at'] != null) {
+            await (_db.update(
+              _db.items,
+            )..where((i) => i.id.equals(mine.id))).write(
+              ItemsCompanion(
+                archivedAt: Value(DateTime.parse(r['archived_at']! as String)),
+              ),
+            );
+            itemsChanged = true;
+          }
+          // Bottle check turned on or off elsewhere: the later change wins.
+          final theirs = _seconds(_time(r['verification_updated_at']));
+          final ours = _seconds(mine.verificationUpdatedAt);
+          if (theirs != null && (ours == null || theirs.isAfter(ours))) {
+            await (_db.update(
+              _db.items,
+            )..where((i) => i.id.equals(mine.id))).write(
+              ItemsCompanion(
+                verificationMethod: Value(r['verification_method']! as String),
+                verificationParams: Value(
+                  jsonEncode(r['verification_params'] ?? const {}),
+                ),
+                verificationUpdatedAt: Value(theirs),
+              ),
+            );
+            itemsChanged = true;
+          }
         }
       }
       final localScheduleIds = {
@@ -149,7 +168,11 @@ class SyncEngine {
         for (final i in local.values)
           if (!serverItems.containsKey(i.id) ||
               (i.archivedAt != null &&
-                  serverItems[i.id]!['archived_at'] == null))
+                  serverItems[i.id]!['archived_at'] == null) ||
+              _newerHere(
+                i.verificationUpdatedAt,
+                serverItems[i.id]!['verification_updated_at'],
+              ))
             _itemJson(i),
       ];
       if (toPush.isNotEmpty) await _remote.upsertItems(toPush);
@@ -266,6 +289,7 @@ class SyncEngine {
         verificationParams: Value(
           jsonEncode(r['verification_params'] ?? const {}),
         ),
+        verificationUpdatedAt: Value(_time(r['verification_updated_at'])),
         source: r['source']! as String,
         priority: r['priority']! as String,
         archivedAt: Value(_time(r['archived_at'])),
@@ -296,6 +320,23 @@ class SyncEngine {
         effectiveFrom: _time(r['effective_from'])!,
       );
 
+  /// A local change the server hasn't seen: later than the server's, or the
+  /// server has none.
+  static bool _newerHere(DateTime? ours, Object? theirs) {
+    final mine = _seconds(ours);
+    if (mine == null) return false;
+    final server = _seconds(_time(theirs));
+    return server == null || mine.isAfter(server);
+  }
+
+  /// The phone's database keeps whole seconds, so compare at that precision.
+  static DateTime? _seconds(DateTime? t) => t == null
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch(
+          t.millisecondsSinceEpoch ~/ 1000 * 1000,
+          isUtc: true,
+        );
+
   static Map<String, Object?> _itemJson(ItemRow i) => {
     'id': i.id,
     'circle_id': i.circleId,
@@ -312,6 +353,9 @@ class SyncEngine {
     'aliases': jsonDecode(i.aliases),
     'verification_method': i.verificationMethod,
     'verification_params': jsonDecode(i.verificationParams),
+    'verification_updated_at': i.verificationUpdatedAt == null
+        ? null
+        : _utc(i.verificationUpdatedAt!),
     'source': i.source,
     'priority': i.priority,
     'archived_at': i.archivedAt == null ? null : _utc(i.archivedAt!),

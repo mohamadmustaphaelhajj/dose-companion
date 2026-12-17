@@ -61,6 +61,19 @@ class SupabaseRemote implements RemoteApi {
           .eq('id', itemId);
 
   @override
+  Future<void> setItemVerification(
+    String itemId,
+    String method,
+    DateTime at,
+  ) async => (await _client())
+      .from('items')
+      .update({
+        'verification_method': method,
+        'verification_updated_at': at.toUtc().toIso8601String(),
+      })
+      .eq('id', itemId);
+
+  @override
   Future<void> upsertItems(List<Map<String, Object?>> rows) async =>
       (await _client()).from('items').upsert(rows, onConflict: 'id');
 

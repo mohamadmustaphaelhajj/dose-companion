@@ -153,12 +153,43 @@ final class NewItem {
   /// names from a DIN lookup, so the bottle check finds either (spec 8.1).
   final List<String> aliases;
 
-  /// Stored `verification_method`: tapped words when there are any.
-  String get verificationMethod => tokens.isEmpty ? 'none' : 'tapped_words';
+  /// Stored `verification_method`: the bottle check is on whenever there
+  /// is something to match.
+  String get verificationMethod =>
+      bottleCheckMethod(
+        kind: kind,
+        strengthText: strengthText,
+        tokens: tokens,
+      ) ??
+      'none';
 
   /// Stored `verification_params`.
   Map<String, Object?> get verificationParams =>
       tokens.isEmpty ? const {} : {'tokens': tokens};
+}
+
+/// The `verification_method` for an item whose bottle check is on (spec 8):
+/// the tapped words when there are any, otherwise the label's name and exact
+/// strength for a prescription whose strength can be compared. Null when
+/// there is nothing to match, so the check can't be turned on.
+String? bottleCheckMethod({
+  required String kind,
+  String? strengthText,
+  required List<String> tokens,
+}) {
+  if (tokens.isNotEmpty) return 'tapped_words';
+  if (kind == 'prescription' && Strength.key(strengthText).isNotEmpty) {
+    return 'label_exact';
+  }
+  return null;
+}
+
+/// The words tapped on a bottle at setup, from stored
+/// `verification_params`, kept even while the check is off.
+List<String> savedTokens(String verificationParams) {
+  final params = jsonDecode(verificationParams);
+  final tokens = params is Map ? params['tokens'] : null;
+  return tokens is List ? [for (final t in tokens) '$t'] : const [];
 }
 
 /// Items, schedules and the local patient (spec 5.1). Items are archived,
@@ -368,6 +399,29 @@ class CareRepository {
       asNeededMaxPerDay: latest.asNeededMaxPerDay,
     );
     await _db.into(_db.schedules).insert(_scheduleRow(schedule));
+  }
+
+  /// Turns an item's dose-time bottle check on or off (spec 8). Tapped
+  /// words stay saved while it is off. Turning on an item with nothing to
+  /// match throws [ArgumentError].
+  Future<void> setBottleCheck(String itemId, bool on, DateTime now) async {
+    final item = await (_db.select(
+      _db.items,
+    )..where((i) => i.id.equals(itemId))).getSingle();
+    final method = on
+        ? bottleCheckMethod(
+            kind: item.kind,
+            strengthText: item.strengthText,
+            tokens: savedTokens(item.verificationParams),
+          )
+        : 'none';
+    if (method == null) throw ArgumentError('Nothing on the label to match.');
+    await (_db.update(_db.items)..where((i) => i.id.equals(itemId))).write(
+      ItemsCompanion(
+        verificationMethod: Value(method),
+        verificationUpdatedAt: Value(now.toUtc()),
+      ),
+    );
   }
 
   /// Archives an item: no new slots from [now]; history stays (spec 6.6).

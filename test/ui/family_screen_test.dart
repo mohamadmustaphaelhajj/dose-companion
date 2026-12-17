@@ -512,5 +512,37 @@ void main() {
       expect(find.byKey(const Key('med-item-1')), findsNothing);
       expect(find.text('Due'), findsNothing);
     });
+
+    testWidgets('turn the bottle check off and on for them', (tester) async {
+      remote.helpedCircles.add(circle);
+      final snap = snapshot();
+      snap['items']!.single.addAll({
+        'kind': 'prescription',
+        'strength_text': '2.5 mg',
+        'verification_method': 'label_exact',
+        'verification_params': <String, Object?>{},
+      });
+      remote.snapshots[circle] = snap;
+      await openFamily(tester);
+      await tester.tap(find.byKey(Key('helped-$circle')));
+      await tester.pumpAndSettle();
+      final toggle = find.byKey(const Key('helpedBottleCheck-item-1'));
+      await tester.ensureVisible(toggle);
+      expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(remote.items['item-1']!['verification_method'], 'none');
+      expect(
+        remote.items['item-1']!['verification_updated_at'],
+        '2026-12-16T11:00:00.000Z',
+      );
+      await tester.ensureVisible(toggle);
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(remote.items['item-1']!['verification_method'], 'label_exact');
+    });
   });
 }

@@ -198,5 +198,6 @@
   "liveLogMyself": "L’appareil photo ne marche pas ? Noter moi-même",
   "liveSwitch": "Changer d’appareil photo",
   "cameraDeniedTitle": "Appareil photo désactivé",
-  "cameraDeniedBody": "L’application n’a pas accès à l’appareil photo. Pour l’activer, ouvrez les Réglages du téléphone, trouvez Dose Companion et autorisez l’appareil photo. Vous pouvez toujours toucher « Pris »."
+  "cameraDeniedBody": "L’application n’a pas accès à l’appareil photo. Pour l’activer, ouvrez les Réglages du téléphone, trouvez Dose Companion et autorisez l’appareil photo. Vous pouvez toujours toucher « Pris ».",
+  "bottleCheckSwitch": "Vérifier le flacon avec l’appareil photo"
 }

@@ -921,6 +921,17 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
         requiredDuringInsert: false,
         defaultValue: const Constant('{}'),
       );
+  static const VerificationMeta _verificationUpdatedAtMeta =
+      const VerificationMeta('verificationUpdatedAt');
+  @override
+  late final GeneratedColumn<DateTime> verificationUpdatedAt =
+      GeneratedColumn<DateTime>(
+        'verification_updated_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _sourceMeta = const VerificationMeta('source');
   @override
   late final GeneratedColumn<String> source = GeneratedColumn<String>(
@@ -993,6 +1004,7 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
     aliases,
     verificationMethod,
     verificationParams,
+    verificationUpdatedAt,
     source,
     priority,
     archivedAt,
@@ -1134,6 +1146,15 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
         ),
       );
     }
+    if (data.containsKey('verification_updated_at')) {
+      context.handle(
+        _verificationUpdatedAtMeta,
+        verificationUpdatedAt.isAcceptableOrUnknown(
+          data['verification_updated_at']!,
+          _verificationUpdatedAtMeta,
+        ),
+      );
+    }
     if (data.containsKey('source')) {
       context.handle(
         _sourceMeta,
@@ -1244,6 +1265,10 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
         DriftSqlType.string,
         data['${effectivePrefix}verification_params'],
       )!,
+      verificationUpdatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}verification_updated_at'],
+      ),
       source: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}source'],
@@ -1289,6 +1314,10 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
   final String aliases;
   final String verificationMethod;
   final String verificationParams;
+
+  /// When the bottle check was last turned on or off; the later change wins
+  /// between phones (spec 8: changeable by patient or caregiver).
+  final DateTime? verificationUpdatedAt;
   final String source;
   final String priority;
   final DateTime? archivedAt;
@@ -1310,6 +1339,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     required this.aliases,
     required this.verificationMethod,
     required this.verificationParams,
+    this.verificationUpdatedAt,
     required this.source,
     required this.priority,
     this.archivedAt,
@@ -1348,6 +1378,11 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     map['aliases'] = Variable<String>(aliases);
     map['verification_method'] = Variable<String>(verificationMethod);
     map['verification_params'] = Variable<String>(verificationParams);
+    if (!nullToAbsent || verificationUpdatedAt != null) {
+      map['verification_updated_at'] = Variable<DateTime>(
+        verificationUpdatedAt,
+      );
+    }
     map['source'] = Variable<String>(source);
     map['priority'] = Variable<String>(priority);
     if (!nullToAbsent || archivedAt != null) {
@@ -1385,6 +1420,9 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       aliases: Value(aliases),
       verificationMethod: Value(verificationMethod),
       verificationParams: Value(verificationParams),
+      verificationUpdatedAt: verificationUpdatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(verificationUpdatedAt),
       source: Value(source),
       priority: Value(priority),
       archivedAt: archivedAt == null && nullToAbsent
@@ -1422,6 +1460,9 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       verificationParams: serializer.fromJson<String>(
         json['verificationParams'],
       ),
+      verificationUpdatedAt: serializer.fromJson<DateTime?>(
+        json['verificationUpdatedAt'],
+      ),
       source: serializer.fromJson<String>(json['source']),
       priority: serializer.fromJson<String>(json['priority']),
       archivedAt: serializer.fromJson<DateTime?>(json['archivedAt']),
@@ -1448,6 +1489,9 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       'aliases': serializer.toJson<String>(aliases),
       'verificationMethod': serializer.toJson<String>(verificationMethod),
       'verificationParams': serializer.toJson<String>(verificationParams),
+      'verificationUpdatedAt': serializer.toJson<DateTime?>(
+        verificationUpdatedAt,
+      ),
       'source': serializer.toJson<String>(source),
       'priority': serializer.toJson<String>(priority),
       'archivedAt': serializer.toJson<DateTime?>(archivedAt),
@@ -1472,6 +1516,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     String? aliases,
     String? verificationMethod,
     String? verificationParams,
+    Value<DateTime?> verificationUpdatedAt = const Value.absent(),
     String? source,
     String? priority,
     Value<DateTime?> archivedAt = const Value.absent(),
@@ -1499,6 +1544,9 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     aliases: aliases ?? this.aliases,
     verificationMethod: verificationMethod ?? this.verificationMethod,
     verificationParams: verificationParams ?? this.verificationParams,
+    verificationUpdatedAt: verificationUpdatedAt.present
+        ? verificationUpdatedAt.value
+        : this.verificationUpdatedAt,
     source: source ?? this.source,
     priority: priority ?? this.priority,
     archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
@@ -1538,6 +1586,9 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       verificationParams: data.verificationParams.present
           ? data.verificationParams.value
           : this.verificationParams,
+      verificationUpdatedAt: data.verificationUpdatedAt.present
+          ? data.verificationUpdatedAt.value
+          : this.verificationUpdatedAt,
       source: data.source.present ? data.source.value : this.source,
       priority: data.priority.present ? data.priority.value : this.priority,
       archivedAt: data.archivedAt.present
@@ -1568,6 +1619,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           ..write('aliases: $aliases, ')
           ..write('verificationMethod: $verificationMethod, ')
           ..write('verificationParams: $verificationParams, ')
+          ..write('verificationUpdatedAt: $verificationUpdatedAt, ')
           ..write('source: $source, ')
           ..write('priority: $priority, ')
           ..write('archivedAt: $archivedAt, ')
@@ -1578,7 +1630,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     circleId,
     patientId,
@@ -1594,12 +1646,13 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     aliases,
     verificationMethod,
     verificationParams,
+    verificationUpdatedAt,
     source,
     priority,
     archivedAt,
     createdAt,
     createdZone,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1619,6 +1672,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           other.aliases == this.aliases &&
           other.verificationMethod == this.verificationMethod &&
           other.verificationParams == this.verificationParams &&
+          other.verificationUpdatedAt == this.verificationUpdatedAt &&
           other.source == this.source &&
           other.priority == this.priority &&
           other.archivedAt == this.archivedAt &&
@@ -1642,6 +1696,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
   final Value<String> aliases;
   final Value<String> verificationMethod;
   final Value<String> verificationParams;
+  final Value<DateTime?> verificationUpdatedAt;
   final Value<String> source;
   final Value<String> priority;
   final Value<DateTime?> archivedAt;
@@ -1664,6 +1719,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.aliases = const Value.absent(),
     this.verificationMethod = const Value.absent(),
     this.verificationParams = const Value.absent(),
+    this.verificationUpdatedAt = const Value.absent(),
     this.source = const Value.absent(),
     this.priority = const Value.absent(),
     this.archivedAt = const Value.absent(),
@@ -1687,6 +1743,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.aliases = const Value.absent(),
     required String verificationMethod,
     this.verificationParams = const Value.absent(),
+    this.verificationUpdatedAt = const Value.absent(),
     required String source,
     required String priority,
     this.archivedAt = const Value.absent(),
@@ -1719,6 +1776,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     Expression<String>? aliases,
     Expression<String>? verificationMethod,
     Expression<String>? verificationParams,
+    Expression<DateTime>? verificationUpdatedAt,
     Expression<String>? source,
     Expression<String>? priority,
     Expression<DateTime>? archivedAt,
@@ -1743,6 +1801,8 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       if (aliases != null) 'aliases': aliases,
       if (verificationMethod != null) 'verification_method': verificationMethod,
       if (verificationParams != null) 'verification_params': verificationParams,
+      if (verificationUpdatedAt != null)
+        'verification_updated_at': verificationUpdatedAt,
       if (source != null) 'source': source,
       if (priority != null) 'priority': priority,
       if (archivedAt != null) 'archived_at': archivedAt,
@@ -1768,6 +1828,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     Value<String>? aliases,
     Value<String>? verificationMethod,
     Value<String>? verificationParams,
+    Value<DateTime?>? verificationUpdatedAt,
     Value<String>? source,
     Value<String>? priority,
     Value<DateTime?>? archivedAt,
@@ -1791,6 +1852,8 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       aliases: aliases ?? this.aliases,
       verificationMethod: verificationMethod ?? this.verificationMethod,
       verificationParams: verificationParams ?? this.verificationParams,
+      verificationUpdatedAt:
+          verificationUpdatedAt ?? this.verificationUpdatedAt,
       source: source ?? this.source,
       priority: priority ?? this.priority,
       archivedAt: archivedAt ?? this.archivedAt,
@@ -1850,6 +1913,11 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     if (verificationParams.present) {
       map['verification_params'] = Variable<String>(verificationParams.value);
     }
+    if (verificationUpdatedAt.present) {
+      map['verification_updated_at'] = Variable<DateTime>(
+        verificationUpdatedAt.value,
+      );
+    }
     if (source.present) {
       map['source'] = Variable<String>(source.value);
     }
@@ -1889,6 +1957,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
           ..write('aliases: $aliases, ')
           ..write('verificationMethod: $verificationMethod, ')
           ..write('verificationParams: $verificationParams, ')
+          ..write('verificationUpdatedAt: $verificationUpdatedAt, ')
           ..write('source: $source, ')
           ..write('priority: $priority, ')
           ..write('archivedAt: $archivedAt, ')
@@ -4685,6 +4754,7 @@ typedef $$ItemsTableCreateCompanionBuilder = ItemsCompanion Function({
   Value<String> aliases,
   required String verificationMethod,
   Value<String> verificationParams,
+  Value<DateTime?> verificationUpdatedAt,
   required String source,
   required String priority,
   Value<DateTime?> archivedAt,
@@ -4708,6 +4778,7 @@ typedef $$ItemsTableUpdateCompanionBuilder = ItemsCompanion Function({
   Value<String> aliases,
   Value<String> verificationMethod,
   Value<String> verificationParams,
+  Value<DateTime?> verificationUpdatedAt,
   Value<String> source,
   Value<String> priority,
   Value<DateTime?> archivedAt,
@@ -4849,6 +4920,11 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
 
   ColumnFilters<String> get verificationParams => $composableBuilder(
     column: $table.verificationParams,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get verificationUpdatedAt => $composableBuilder(
+    column: $table.verificationUpdatedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5030,6 +5106,11 @@ class $$ItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get verificationUpdatedAt => $composableBuilder(
+    column: $table.verificationUpdatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get source => $composableBuilder(
     column: $table.source,
     builder: (column) => ColumnOrderings(column),
@@ -5143,6 +5224,11 @@ class $$ItemsTableAnnotationComposer
 
   GeneratedColumn<String> get verificationParams => $composableBuilder(
     column: $table.verificationParams,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get verificationUpdatedAt => $composableBuilder(
+    column: $table.verificationUpdatedAt,
     builder: (column) => column,
   );
 
@@ -5286,6 +5372,7 @@ class $$ItemsTableTableManager
                 Value<String> aliases = const Value.absent(),
                 Value<String> verificationMethod = const Value.absent(),
                 Value<String> verificationParams = const Value.absent(),
+                Value<DateTime?> verificationUpdatedAt = const Value.absent(),
                 Value<String> source = const Value.absent(),
                 Value<String> priority = const Value.absent(),
                 Value<DateTime?> archivedAt = const Value.absent(),
@@ -5308,6 +5395,7 @@ class $$ItemsTableTableManager
                 aliases: aliases,
                 verificationMethod: verificationMethod,
                 verificationParams: verificationParams,
+                verificationUpdatedAt: verificationUpdatedAt,
                 source: source,
                 priority: priority,
                 archivedAt: archivedAt,
@@ -5332,6 +5420,7 @@ class $$ItemsTableTableManager
                 Value<String> aliases = const Value.absent(),
                 required String verificationMethod,
                 Value<String> verificationParams = const Value.absent(),
+                Value<DateTime?> verificationUpdatedAt = const Value.absent(),
                 required String source,
                 required String priority,
                 Value<DateTime?> archivedAt = const Value.absent(),
@@ -5354,6 +5443,7 @@ class $$ItemsTableTableManager
                 aliases: aliases,
                 verificationMethod: verificationMethod,
                 verificationParams: verificationParams,
+                verificationUpdatedAt: verificationUpdatedAt,
                 source: source,
                 priority: priority,
                 archivedAt: archivedAt,

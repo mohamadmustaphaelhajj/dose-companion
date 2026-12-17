@@ -1,6 +1,7 @@
 import 'package:domain/domain.dart';
 
-import '../data/local/care_repository.dart' show CareRepository, NewItem, newId;
+import '../data/local/care_repository.dart'
+    show CareRepository, NewItem, bottleCheckMethod, newId;
 import '../data/sync/remote_api.dart';
 import '../data/sync/server_rows.dart';
 import 'family.dart' show OfflineException;
@@ -40,7 +41,16 @@ final class HelpedDose {
 }
 
 /// A medication of the person a caregiver helps.
-typedef HelpedMedication = ({String id, String name, String? strength});
+/// A medication in use, as a family member sees it. [checkMethod] is what
+/// the bottle check matches when on (null: nothing to match, so no switch);
+/// [checkOn] whether it is on now.
+typedef HelpedMedication = ({
+  String id,
+  String name,
+  String? strength,
+  String? checkMethod,
+  bool checkOn,
+});
 
 /// Today for the person a caregiver helps, as the server knows it.
 final class HelpedPerson {
@@ -283,6 +293,46 @@ class CaregiverService {
     }
   }
 
+  static HelpedMedication _medication(Map<String, Object?> i) {
+    final params = i['verification_params'];
+    final tokens = params is Map && params['tokens'] is List
+        ? [for (final t in params['tokens'] as List) '$t']
+        : const <String>[];
+    final method = i['verification_method'] as String?;
+    return (
+      id: i['id']! as String,
+      name: i['display_name']! as String,
+      strength: i['strength_text'] as String?,
+      checkMethod: bottleCheckMethod(
+        kind: i['kind'] as String? ?? 'other',
+        strengthText: i['strength_text'] as String?,
+        tokens: tokens,
+      ),
+      checkOn: method != null && method != 'none',
+    );
+  }
+
+  /// Turns the bottle check on or off for a medication of the person helped
+  /// (spec 8). Their phone takes it on its next sync; the later change wins.
+  Future<void> setBottleCheck(
+    HelpedMedication medication,
+    bool on,
+    DateTime now,
+  ) async {
+    final method = on ? medication.checkMethod : 'none';
+    if (method == null) throw ArgumentError('Nothing on the label to match.');
+    // Whole seconds, as the phone's database keeps them.
+    final at = DateTime.fromMillisecondsSinceEpoch(
+      now.millisecondsSinceEpoch ~/ 1000 * 1000,
+      isUtc: true,
+    );
+    try {
+      await _remote.setItemVerification(medication.id, method, at);
+    } on Exception catch (e) {
+      throw OfflineException(e);
+    }
+  }
+
   Future<HelpedPerson> _person(
     String circleId,
     String userId,
@@ -352,12 +402,7 @@ class CaregiverService {
       timeZone: patient['time_zone']! as String,
       medications: [
         for (final i in snap['items']!)
-          if (i['archived_at'] == null)
-            (
-              id: i['id']! as String,
-              name: i['display_name']! as String,
-              strength: i['strength_text'] as String?,
-            ),
+          if (i['archived_at'] == null) _medication(i),
       ]..sort((a, b) => a.name.compareTo(b.name)),
       doses: doses,
       whenNeeded: whenNeeded,

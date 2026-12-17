@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/providers.dart';
+import '../app/today.dart' show bottleCheckPossible;
 import '../l10n/generated/app_localizations.dart';
 import 'add_item_screen.dart';
 import 'today_screen.dart' show formatLocalTime;
@@ -65,6 +66,28 @@ class MedicationsScreen extends ConsumerWidget {
                               key: Key('days-${item.id}'),
                               style: theme.textTheme.bodyLarge,
                             ),
+                            if (bottleCheckPossible(item))
+                              SwitchListTile(
+                                key: Key('bottleCheck-${item.id}'),
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(l10n.bottleCheckSwitch),
+                                value: item.verificationMethod != 'none',
+                                onChanged: (on) async {
+                                  await ref
+                                      .read(repositoryProvider)
+                                      .setBottleCheck(
+                                        item.id,
+                                        on,
+                                        ref.read(clockProvider)(),
+                                      );
+                                  if (!context.mounted) return;
+                                  await afterChange(
+                                    ref,
+                                    AppLocalizations.of(context),
+                                  );
+                                  ref.invalidate(medicationsProvider);
+                                },
+                              ),
                             const SizedBox(height: 12),
                             Wrap(
                               spacing: 8,
