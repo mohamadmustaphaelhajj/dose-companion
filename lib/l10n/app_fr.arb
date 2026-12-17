@@ -151,5 +151,12 @@
   "whenNeededToday": "Aujourd’hui : {count}",
   "whenNeededTooSoon": "Vous l’avez pris à {time}. L’étiquette indique au moins {hours} heures d’intervalle.",
   "whenNeededMax": "Vous en avez enregistré {count} aujourd’hui, le maximum indiqué sur l’étiquette pour une journée.",
-  "whenNeededNotToday": "Pas pris aujourd’hui"
+  "whenNeededNotToday": "Pas pris aujourd’hui",
+  "scanLabel": "Scanner l’étiquette",
+  "scanAgain": "Scanner à nouveau",
+  "scanFromLabel": "D’après l’étiquette",
+  "scanDirections": "Mode d’emploi sur l’étiquette :",
+  "scanCheck": "Vérifiez tout avant d’enregistrer.",
+  "scanChooseTimes": "Choisissez vous-même les heures.",
+  "scanNothing": "Impossible de lire cette étiquette. Réessayez avec une bonne lumière, ou saisissez-la."
 }
