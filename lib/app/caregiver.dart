@@ -1,6 +1,6 @@
 import 'package:domain/domain.dart';
 
-import '../data/local/care_repository.dart' show NewItem, newId;
+import '../data/local/care_repository.dart' show CareRepository, NewItem, newId;
 import '../data/sync/remote_api.dart';
 import '../data/sync/server_rows.dart';
 import 'family.dart' show OfflineException;
@@ -215,13 +215,11 @@ class CaregiverService {
     final strength = item.strengthText?.trim();
     final itemId = newId();
     final utc = now.toUtc();
-    // Validates the times with the same rules as the phone.
-    Schedule(
+    // Same rules as the phone, in the patient's zone.
+    final schedule = item.repeat.firstSchedule(
       itemId: itemId,
-      version: 1,
-      pattern: SchedulePattern.dailyTimes,
       timeZone: person.timeZone,
-      effectiveFrom: utc,
+      now: now,
       times: item.times,
     );
     try {
@@ -239,7 +237,7 @@ class CaregiverService {
           'verification_method': 'none',
           'verification_params': <String, Object?>{},
           'source': 'other',
-          'priority': 'normal',
+          'priority': item.priority.name,
           'archived_at': null,
           'created_at': utc.toIso8601String(),
           'created_zone': person.timeZone,
@@ -251,10 +249,12 @@ class CaregiverService {
           'circle_id': person.circleId,
           'item_id': itemId,
           'version': 1,
-          'pattern': 'daily_times',
+          'pattern': CareRepository.patternNames[schedule.pattern],
           'locked_pattern': false,
-          'times': [for (final t in item.times) t.toString()],
-          'days_of_week': <int>[],
+          'times': [for (final t in schedule.times) t.toString()],
+          'days_of_week': schedule.daysOfWeek.toList()..sort(),
+          'every_n_days': schedule.everyNDays,
+          'anchor_date': schedule.anchorDate?.toString(),
           'time_zone': person.timeZone,
           'effective_from': utc.toIso8601String(),
         },

@@ -120,5 +120,18 @@
   "helpedLateDose": "{name} à {time}",
   "helpedPhoneQuiet": "Aucune nouvelle du téléphone de {name} depuis. Il est peut-être hors ligne.",
   "helpedLateCount": "Pas encore enregistrées : {count}",
-  "helpedOnTrack": "Rien en retard"
+  "helpedOnTrack": "Rien en retard",
+  "repeatLabel": "Quels jours",
+  "repeatDaily": "Tous les jours",
+  "repeatWeekdays": "Certains jours de la semaine",
+  "repeatEveryFewDays": "Tous les quelques jours",
+  "repeatEveryN": "Tous les {n} jours",
+  "fewerDays": "Moins de jours",
+  "moreDays": "Plus de jours",
+  "needOneDay": "Choisissez au moins un jour.",
+  "priorityLabel": "Est-il important de ne pas l’oublier ?",
+  "priorityNormal": "Normal",
+  "priorityImportant": "Important",
+  "priorityHigh": "Très important",
+  "priorityHint": "Les médicaments plus importants vous rappellent plus souvent jusqu’à votre réponse."
 }

@@ -564,5 +564,62 @@
   "helpedOnTrack": "Nothing late",
   "@helpedOnTrack": {
     "description": "Caregiver home: no late doses"
+  },
+  "repeatLabel": "Which days",
+  "@repeatLabel": {
+    "description": "Add screen: which days the medication is taken"
+  },
+  "repeatDaily": "Every day",
+  "@repeatDaily": {
+    "description": "Repeat choice"
+  },
+  "repeatWeekdays": "Some days of the week",
+  "@repeatWeekdays": {
+    "description": "Repeat choice"
+  },
+  "repeatEveryFewDays": "Every few days",
+  "@repeatEveryFewDays": {
+    "description": "Repeat choice"
+  },
+  "repeatEveryN": "Every {n} days",
+  "@repeatEveryN": {
+    "description": "Every-N-days interval",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "fewerDays": "Fewer days",
+  "@fewerDays": {
+    "description": "Tooltip: shorter interval"
+  },
+  "moreDays": "More days",
+  "@moreDays": {
+    "description": "Tooltip: longer interval"
+  },
+  "needOneDay": "Choose at least one day.",
+  "@needOneDay": {
+    "description": "Validation for weekday choice"
+  },
+  "priorityLabel": "How important is it not to miss?",
+  "@priorityLabel": {
+    "description": "Priority choice title"
+  },
+  "priorityNormal": "Normal",
+  "@priorityNormal": {
+    "description": "Priority choice"
+  },
+  "priorityImportant": "Important",
+  "@priorityImportant": {
+    "description": "Priority choice"
+  },
+  "priorityHigh": "Very important",
+  "@priorityHigh": {
+    "description": "Priority choice"
+  },
+  "priorityHint": "More important medicines remind more often until you answer.",
+  "@priorityHint": {
+    "description": "Explains that priority changes reminder cadence only"
   }
 }

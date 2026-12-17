@@ -1,3 +1,4 @@
+import 'package:domain/domain.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -32,7 +33,7 @@ class MedicationsScreen extends ConsumerWidget {
             : ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  for (final (item, times) in list)
+                  for (final (item, schedule) in list)
                     Card(
                       key: Key('myMed-${item.id}'),
                       margin: const EdgeInsets.symmetric(vertical: 6),
@@ -53,10 +54,15 @@ class MedicationsScreen extends ConsumerWidget {
                             const SizedBox(height: 4),
                             Text(
                               [
-                                for (final t in times)
+                                for (final t in schedule.times)
                                   formatLocalTime(context, t),
                               ].join(' · '),
                               style: theme.textTheme.titleMedium,
+                            ),
+                            Text(
+                              describeDays(context, schedule),
+                              key: Key('days-${item.id}'),
+                              style: theme.textTheme.bodyLarge,
                             ),
                             const SizedBox(height: 12),
                             Wrap(
@@ -71,7 +77,7 @@ class MedicationsScreen extends ConsumerWidget {
                                     await Navigator.of(context).push(
                                       MaterialPageRoute<void>(
                                         builder: (_) => AddItemScreen(
-                                          editing: (item, times),
+                                          editing: (item, schedule.times),
                                         ),
                                       ),
                                     );
@@ -133,4 +139,18 @@ class MedicationsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// "Every day", "Mon, Wed, Fri" or "Every 3 days".
+String describeDays(BuildContext context, Schedule schedule) {
+  final l10n = AppLocalizations.of(context);
+  final locale = Localizations.localeOf(context).toLanguageTag();
+  return switch (schedule.pattern) {
+    SchedulePattern.weekly => [
+      for (final d in schedule.daysOfWeek.toList()..sort())
+        weekdayName(locale, d),
+    ].join(', '),
+    SchedulePattern.everyNDays => l10n.repeatEveryN(schedule.everyNDays!),
+    _ => l10n.repeatDaily,
+  };
 }

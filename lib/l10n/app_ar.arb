@@ -120,5 +120,18 @@
   "helpedLateDose": "{name} الساعة {time}",
   "helpedPhoneQuiet": "لا تحديث من هاتف {name} منذ ذلك الوقت. ربما هو غير متصل.",
   "helpedLateCount": "لم تُسجَّل بعد: {count}",
-  "helpedOnTrack": "لا شيء متأخر"
+  "helpedOnTrack": "لا شيء متأخر",
+  "repeatLabel": "في أي أيام",
+  "repeatDaily": "كل يوم",
+  "repeatWeekdays": "أيام محددة من الأسبوع",
+  "repeatEveryFewDays": "كل بضعة أيام",
+  "repeatEveryN": "كل {n} أيام",
+  "fewerDays": "أيام أقل",
+  "moreDays": "أيام أكثر",
+  "needOneDay": "اختر يوماً واحداً على الأقل.",
+  "priorityLabel": "ما مدى أهمية عدم نسيانه؟",
+  "priorityNormal": "عادي",
+  "priorityImportant": "مهم",
+  "priorityHigh": "مهم جداً",
+  "priorityHint": "الأدوية الأهم تذكّرك أكثر حتى تجيب."
 }

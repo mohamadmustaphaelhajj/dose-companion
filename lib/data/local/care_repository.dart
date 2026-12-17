@@ -23,18 +23,77 @@ final class LocalPatient {
   final String timeZone;
 }
 
-/// A medication entered by hand, with a fixed-times daily schedule.
+/// How often a medication is taken, as chosen when adding it (spec 6.2).
+final class Repeat {
+  const Repeat.daily()
+    : pattern = SchedulePattern.dailyTimes,
+      daysOfWeek = const {},
+      everyNDays = null;
+
+  /// ISO weekdays, Monday = 1.
+  const Repeat.weekdays(this.daysOfWeek)
+    : pattern = SchedulePattern.weekly,
+      everyNDays = null;
+
+  const Repeat.everyNDays(int n)
+    : pattern = SchedulePattern.everyNDays,
+      daysOfWeek = const {},
+      everyNDays = n;
+
+  final SchedulePattern pattern;
+  final Set<int> daysOfWeek;
+  final int? everyNDays;
+
+  /// The first version of a schedule with these [times]. Every-N-days
+  /// counts from today if a time is still ahead today, else from tomorrow,
+  /// so the first dose is never skipped by when it was entered.
+  Schedule firstSchedule({
+    required String itemId,
+    required String timeZone,
+    required DateTime now,
+    required List<LocalTime> times,
+  }) {
+    LocalDate? anchor;
+    if (pattern == SchedulePattern.everyNDays) {
+      final today = Zones.dateOf(now, timeZone);
+      final aheadToday = times.any(
+        (t) => Zones.instantOf(today, t, timeZone).isAfter(now),
+      );
+      anchor = aheadToday ? today : today.addDays(1);
+    }
+    return Schedule(
+      itemId: itemId,
+      version: 1,
+      pattern: pattern,
+      timeZone: timeZone,
+      effectiveFrom: now.toUtc(),
+      times: times,
+      daysOfWeek: daysOfWeek,
+      everyNDays: everyNDays,
+      anchorDate: anchor,
+    );
+  }
+}
+
+/// A medication entered by hand, with fixed times on the days [repeat]
+/// chooses.
 final class NewItem {
   const NewItem({
     required this.displayName,
     required this.times,
     this.strengthText,
     this.kind = 'prescription',
+    this.repeat = const Repeat.daily(),
+    this.priority = Priority.normal,
   });
   final String displayName;
   final String? strengthText;
   final String kind;
   final List<LocalTime> times;
+  final Repeat repeat;
+
+  /// Reminder cadence only, never dose amounts (spec 7.2).
+  final Priority priority;
 }
 
 /// Items, schedules and the local patient (spec 5.1). Items are archived,
@@ -172,12 +231,10 @@ class CareRepository {
     if (name.isEmpty) throw ArgumentError('A name is required.');
     final strength = item.strengthText?.trim();
     final itemId = newId();
-    final schedule = Schedule(
+    final schedule = item.repeat.firstSchedule(
       itemId: itemId,
-      version: 1,
-      pattern: SchedulePattern.dailyTimes,
       timeZone: patient.timeZone,
-      effectiveFrom: now.toUtc(),
+      now: now,
       times: item.times,
     );
     await _db.transaction(() async {
@@ -195,7 +252,7 @@ class CareRepository {
               ),
               verificationMethod: 'none',
               source: 'other',
-              priority: 'normal',
+              priority: item.priority.name,
               createdAt: now,
               createdZone: patient.timeZone,
             ),
@@ -205,8 +262,9 @@ class CareRepository {
     return itemId;
   }
 
-  /// Adds a schedule version with new daily times, in effect from
-  /// [effectiveFrom]. Earlier doses keep the version they came from.
+  /// Adds a schedule version with new times, in effect from
+  /// [effectiveFrom]. The days it repeats on stay the same. Earlier doses
+  /// keep the version they came from.
   Future<void> changeTimes(
     String itemId,
     List<LocalTime> times,
@@ -217,14 +275,17 @@ class CareRepository {
               ..where((s) => s.itemId.equals(itemId))
               ..orderBy([(s) => OrderingTerm.desc(s.version)]))
             .get();
-    final latest = versions.first;
+    final latest = _schedule(versions.first);
     final schedule = Schedule(
       itemId: itemId,
       version: latest.version + 1,
-      pattern: SchedulePattern.dailyTimes,
+      pattern: latest.pattern,
       timeZone: latest.timeZone,
       effectiveFrom: effectiveFrom.toUtc(),
       times: times,
+      daysOfWeek: latest.daysOfWeek,
+      everyNDays: latest.everyNDays,
+      anchorDate: latest.anchorDate,
     );
     await _db.into(_db.schedules).insert(_scheduleRow(schedule));
   }

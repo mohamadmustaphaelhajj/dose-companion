@@ -422,14 +422,22 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('nameField')), 'Fictiomab');
       await tester.enterText(find.byKey(const Key('strengthField')), '5 mg');
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('saveButton')),
-        200,
-        scrollable: find.byType(Scrollable).last,
-      );
-      await tester.tap(find.byKey(const Key('saveButton')));
-      await tester.pumpAndSettle();
+      for (final key in [
+        'repeat-everyNDays',
+        'moreDays',
+        'priority-high',
+        'saveButton',
+      ]) {
+        await tester.scrollUntilVisible(
+          find.byKey(Key(key)),
+          200,
+          scrollable: formScrollable(),
+        );
+        await tester.tap(find.byKey(Key(key)));
+        await tester.pumpAndSettle();
+      }
       final item = remote.items.values.single;
+      expect(item['priority'], 'high');
       expect(item['display_name'], 'Fictiomab');
       expect(item['patient_id'], 'mom');
       expect(item['created_zone'], testZone);
@@ -437,6 +445,10 @@ void main() {
       expect(sched['item_id'], item['id']);
       expect(sched['times'], ['08:00']);
       expect(sched['time_zone'], testZone);
+      expect(sched['pattern'], 'every_n_days');
+      expect(sched['every_n_days'], 3);
+      // 08:00 is still ahead today, so counting starts today.
+      expect(sched['anchor_date'], '2026-12-16');
 
       await tester.tap(find.byKey(const Key('stop-item-1')));
       await tester.pumpAndSettle();

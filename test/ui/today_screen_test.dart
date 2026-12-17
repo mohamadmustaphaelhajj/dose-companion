@@ -34,7 +34,7 @@ void main() {
     await tester.scrollUntilVisible(
       find.byKey(const Key('saveButton')),
       200,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: formScrollable(),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('saveButton')));
@@ -244,5 +244,41 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('todayEmpty')), findsOneWidget);
+  });
+
+  testWidgets('a weekday medication: days are required, then listed', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const Key('addMedication')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('nameField')), 'Weekly');
+    Future<void> tapKey(String key) async {
+      await tester.scrollUntilVisible(
+        find.byKey(Key(key)),
+        200,
+        scrollable: formScrollable(),
+      );
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    await tapKey('repeat-weekly');
+    await tapKey('saveButton');
+    await tester.scrollUntilVisible(
+      find.text('Choose at least one day.'),
+      200,
+      scrollable: formScrollable(),
+    );
+    expect(find.text('Choose at least one day.'), findsOneWidget);
+    await tapKey('weekday-1');
+    await tapKey('weekday-3');
+    await tapKey('saveButton');
+    // Wednesday Dec 16: due today.
+    expect(find.text('Weekly'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('medicationsButton')));
+    await tester.pumpAndSettle();
+    expect(find.text('Mon, Wed'), findsOneWidget);
   });
 }

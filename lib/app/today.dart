@@ -156,15 +156,15 @@ class TodayService {
     return result;
   }
 
-  /// Medications in use, by name, with their current times.
-  Future<List<(ItemRow, List<LocalTime>)>> medications(DateTime now) async {
+  /// Medications in use, by name, with their latest schedule.
+  Future<List<(ItemRow, Schedule)>> medications(DateTime now) async {
     final planned = await _repo.plannedItems();
     final rows = await _repo.itemRows();
-    final result = <(ItemRow, List<LocalTime>)>[];
+    final result = <(ItemRow, Schedule)>[];
     for (final item in planned) {
       final row = rows[item.itemId]!;
       if (row.archivedAt != null) continue;
-      result.add((row, item.versions.last.times));
+      result.add((row, item.versions.last));
     }
     result.sort((a, b) => a.$1.displayName.compareTo(b.$1.displayName));
     return result;
