@@ -125,7 +125,7 @@ Future<SyncResult> syncNow(WidgetRef ref, AppLocalizations l10n) async {
   final result = await ref
       .read(syncEngineProvider)
       .sync(ref.read(clockProvider)(), health: health);
-  if (result.merged > 0) {
+  if (result.merged > 0 || result.itemsChanged) {
     ref.invalidate(todayProvider);
     ref.invalidate(historyProvider);
     await ref.read(remindersRefresherProvider)(l10n);

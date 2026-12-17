@@ -2,6 +2,7 @@ import 'package:domain/domain.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/family.dart' show OfflineException;
 import '../app/providers.dart';
 import '../data/local/care_repository.dart';
 import '../l10n/generated/app_localizations.dart';
@@ -10,7 +11,11 @@ import 'today_screen.dart' show formatLocalTime;
 /// Manual entry: a name, an optional strength, and daily reminder times.
 /// Label scanning and other patterns come later (spec 8, 6.2).
 class AddItemScreen extends ConsumerStatefulWidget {
-  const AddItemScreen({super.key});
+  const AddItemScreen({super.key, this.onSave});
+
+  /// Saves somewhere other than this phone (a family member adding for a
+  /// parent). Null saves locally for this phone's patient.
+  final Future<void> Function(NewItem item)? onSave;
 
   @override
   ConsumerState<AddItemScreen> createState() => _AddItemScreenState();
@@ -141,19 +146,29 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     if (_times.isEmpty) setState(() => _timesError = l10n.needOneTime);
     if (!validName || _times.isEmpty) return;
     setState(() => _saving = true);
+    final item = NewItem(
+      displayName: _name.text,
+      strengthText: _strength.text,
+      times: List.of(_times),
+    );
+    final onSave = widget.onSave;
+    if (onSave != null) {
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        await onSave(item);
+        if (mounted) Navigator.of(context).pop();
+      } on OfflineException {
+        messenger.showSnackBar(SnackBar(content: Text(l10n.familyOffline)));
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+      return;
+    }
     try {
       final repo = ref.read(repositoryProvider);
       final now = ref.read(clockProvider)();
       final patient = await ref.read(patientEnsurerProvider)();
-      await repo.addItem(
-        NewItem(
-          displayName: _name.text,
-          strengthText: _strength.text,
-          times: List.of(_times),
-        ),
-        patient: patient,
-        now: now,
-      );
+      await repo.addItem(item, patient: patient, now: now);
       await afterChange(ref, l10n);
       if (mounted) Navigator.of(context).pop();
     } finally {

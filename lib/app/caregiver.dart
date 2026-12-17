@@ -1,6 +1,6 @@
 import 'package:domain/domain.dart';
 
-import '../data/local/care_repository.dart' show newId;
+import '../data/local/care_repository.dart' show NewItem, newId;
 import '../data/sync/remote_api.dart';
 import '../data/sync/server_rows.dart';
 import 'family.dart' show OfflineException;
@@ -39,6 +39,9 @@ final class HelpedDose {
   final SlotState state;
 }
 
+/// A medication of the person a caregiver helps.
+typedef HelpedMedication = ({String id, String name, String? strength});
+
 /// Today for the person a caregiver helps, as the server knows it.
 final class HelpedPerson {
   const HelpedPerson({
@@ -46,7 +49,9 @@ final class HelpedPerson {
     required this.patientId,
     required this.myPersonId,
     required this.name,
+    required this.timeZone,
     required this.doses,
+    this.medications = const [],
     this.lastHeardFrom,
     this.phone,
   });
@@ -56,7 +61,13 @@ final class HelpedPerson {
   /// This phone's caregiver record in that circle.
   final String myPersonId;
   final String name;
+
+  /// The patient's IANA zone: new schedules use it, not this phone's.
+  final String timeZone;
   final List<HelpedDose> doses;
+
+  /// Medications still in use.
+  final List<HelpedMedication> medications;
 
   /// When the patient's phone last reported in. Shown so stale data is never
   /// mistaken for certainty (spec 5.3).
@@ -168,6 +179,72 @@ class CaregiverService {
     }
   }
 
+  /// Adds a medication with daily times for the person helped (spec 4.3).
+  /// Their phone picks it up on its next sync and starts reminding.
+  Future<void> addItem(HelpedPerson person, NewItem item, DateTime now) async {
+    final name = item.displayName.trim();
+    if (name.isEmpty) throw ArgumentError('A name is required.');
+    final strength = item.strengthText?.trim();
+    final itemId = newId();
+    final utc = now.toUtc();
+    // Validates the times with the same rules as the phone.
+    Schedule(
+      itemId: itemId,
+      version: 1,
+      pattern: SchedulePattern.dailyTimes,
+      timeZone: person.timeZone,
+      effectiveFrom: utc,
+      times: item.times,
+    );
+    try {
+      await _remote.upsertItems([
+        {
+          'id': itemId,
+          'circle_id': person.circleId,
+          'patient_id': person.patientId,
+          'kind': item.kind,
+          'display_name': name,
+          'strength_text': strength == null || strength.isEmpty
+              ? null
+              : strength,
+          'aliases': <String>[],
+          'verification_method': 'none',
+          'verification_params': <String, Object?>{},
+          'source': 'other',
+          'priority': 'normal',
+          'archived_at': null,
+          'created_at': utc.toIso8601String(),
+          'created_zone': person.timeZone,
+        },
+      ]);
+      await _remote.insertSchedules([
+        {
+          'id': newId(),
+          'circle_id': person.circleId,
+          'item_id': itemId,
+          'version': 1,
+          'pattern': 'daily_times',
+          'locked_pattern': false,
+          'times': [for (final t in item.times) t.toString()],
+          'days_of_week': <int>[],
+          'time_zone': person.timeZone,
+          'effective_from': utc.toIso8601String(),
+        },
+      ]);
+    } on Exception catch (e) {
+      throw OfflineException(e);
+    }
+  }
+
+  /// Stops a medication: no new doses from now; history stays.
+  Future<void> stop(String itemId, DateTime now) async {
+    try {
+      await _remote.archiveItem(itemId, now);
+    } on Exception catch (e) {
+      throw OfflineException(e);
+    }
+  }
+
   Future<HelpedPerson> _person(
     String circleId,
     String userId,
@@ -220,6 +297,16 @@ class CaregiverService {
       patientId: patient['id']! as String,
       myPersonId: me['id']! as String,
       name: patient['display_name']! as String,
+      timeZone: patient['time_zone']! as String,
+      medications: [
+        for (final i in snap['items']!)
+          if (i['archived_at'] == null)
+            (
+              id: i['id']! as String,
+              name: i['display_name']! as String,
+              strength: i['strength_text'] as String?,
+            ),
+      ]..sort((a, b) => a.name.compareTo(b.name)),
       doses: doses,
       lastHeardFrom: heard,
       phone: phone,

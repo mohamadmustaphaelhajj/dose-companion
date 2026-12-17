@@ -194,4 +194,68 @@ void main() {
     expect(identical(await first, await second), isTrue);
     expect(remote.signIns, 2);
   });
+
+  test(
+    'a medication a family member added arrives with its schedule',
+    () async {
+      final p = await setUpPatient();
+      await engine.sync(toronto(16, 6));
+      remote.items['fam-item'] = {
+        'id': 'fam-item',
+        'circle_id': p.circleId,
+        'patient_id': p.id,
+        'kind': 'prescription',
+        'display_name': 'Fictiomab',
+        'strength_text': '5 mg',
+        'strength_value': null,
+        'strength_unit': null,
+        'form': null,
+        'quantity_per_dose_text': null,
+        'directions_text': null,
+        'din': null,
+        'aliases': <String>[],
+        'verification_method': 'none',
+        'verification_params': <String, Object?>{},
+        'source': 'other',
+        'priority': 'normal',
+        'archived_at': null,
+        'created_at': '2026-12-16T11:30:00Z',
+        'created_zone': testZone,
+      };
+      remote.schedules['fam-sched'] = {
+        'id': 'fam-sched',
+        'circle_id': p.circleId,
+        'item_id': 'fam-item',
+        'version': 1,
+        'pattern': 'daily_times',
+        'locked_pattern': false,
+        'times': ['09:00:00'],
+        'interval_hours': null,
+        'days_of_week': <int>[],
+        'every_n_days': null,
+        'anchor_date': null,
+        'as_needed_min_interval_hours': null,
+        'as_needed_max_per_day': null,
+        'time_zone': testZone,
+        'effective_from': '2026-12-16T11:30:00Z',
+      };
+
+      final r = await engine.sync(toronto(16, 7));
+      expect(r.ok, isTrue);
+      expect(r.itemsChanged, isTrue);
+      final e = await entry(toronto(16, 7));
+      expect(e.item.displayName, 'Fictiomab');
+      expect(e.slot.time, const LocalTime(9, 0));
+      // Nothing new on the next run, and the item is not pushed back.
+      expect((await engine.sync(toronto(16, 7, 1))).itemsChanged, isFalse);
+
+      // Archived by the family member: archived here too.
+      remote.items['fam-item'] = {
+        ...remote.items['fam-item']!,
+        'archived_at': '2026-12-16T12:10:00Z',
+      };
+      expect((await engine.sync(toronto(16, 7, 15))).itemsChanged, isTrue);
+      expect(await today.entries(toronto(16, 7, 15)), isEmpty);
+    },
+  );
 }

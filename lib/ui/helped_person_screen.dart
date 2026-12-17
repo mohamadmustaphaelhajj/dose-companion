@@ -6,6 +6,7 @@ import '../app/caregiver.dart';
 import '../app/family.dart' show OfflineException;
 import '../app/providers.dart';
 import '../l10n/generated/app_localizations.dart';
+import 'add_item_screen.dart';
 import 'today_screen.dart' show formatInstant, formatLocalTime;
 
 /// Today for someone this phone helps, read from the server. Says when their
@@ -24,6 +25,25 @@ class HelpedPersonScreen extends ConsumerWidget {
         .firstOrNull;
     return Scaffold(
       appBar: AppBar(title: Text(person?.name ?? '')),
+      floatingActionButton: person == null
+          ? null
+          : FloatingActionButton.extended(
+              key: const Key('helpedAddMedication'),
+              icon: const Icon(Icons.add),
+              label: Text(l10n.addMedication),
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AddItemScreen(
+                      onSave: (item) => ref
+                          .read(caregiverServiceProvider)
+                          .addItem(person, item, ref.read(clockProvider)()),
+                    ),
+                  ),
+                );
+                ref.invalidate(helpedProvider);
+              },
+            ),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(helpedProvider.future),
         child: ListView(
@@ -60,11 +80,66 @@ class HelpedPersonScreen extends ConsumerWidget {
               if (person.doses.isEmpty)
                 Text(l10n.helpedEmpty, style: theme.textTheme.titleMedium),
               for (final d in person.doses) _DoseRow(person: person, dose: d),
+              if (person.medications.isNotEmpty) ...[
+                const Divider(height: 32),
+                Text(l10n.helpedMedications, style: theme.textTheme.titleLarge),
+                for (final m in person.medications)
+                  ListTile(
+                    key: Key('med-${m.id}'),
+                    minTileHeight: 56,
+                    title: Text(m.name, style: theme.textTheme.titleMedium),
+                    subtitle: m.strength == null ? null : Text(m.strength!),
+                    trailing: TextButton(
+                      key: Key('stop-${m.id}'),
+                      onPressed: () => _stop(context, ref, person, m),
+                      child: Text(l10n.helpedStop),
+                    ),
+                  ),
+                const SizedBox(height: 80),
+              ],
             ],
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _stop(
+    BuildContext context,
+    WidgetRef ref,
+    HelpedPerson person,
+    HelpedMedication m,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(l10n.helpedStopTitle(m.name)),
+        content: Text(l10n.helpedStopBody(person.name)),
+        actions: [
+          TextButton(
+            key: const Key('dialogCancel'),
+            onPressed: () => Navigator.of(c).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const Key('dialogConfirm'),
+            onPressed: () => Navigator.of(c).pop(true),
+            child: Text(l10n.helpedStop),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await ref
+          .read(caregiverServiceProvider)
+          .stop(m.id, ref.read(clockProvider)());
+    } on OfflineException {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.familyOffline)));
+    }
+    ref.invalidate(helpedProvider);
   }
 
   String _ago(BuildContext context, DateTime t) {

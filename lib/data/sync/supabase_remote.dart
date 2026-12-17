@@ -42,6 +42,25 @@ class SupabaseRemote implements RemoteApi {
   }
 
   @override
+  Future<Map<String, List<Map<String, Object?>>>> itemsAndSchedules(
+    String circleId,
+  ) async {
+    final c = await _client();
+    final results = await Future.wait([
+      c.from('items').select().eq('circle_id', circleId),
+      c.from('schedules').select().eq('circle_id', circleId),
+    ]);
+    return {'items': results[0], 'schedules': results[1]};
+  }
+
+  @override
+  Future<void> archiveItem(String itemId, DateTime at) async =>
+      (await _client())
+          .from('items')
+          .update({'archived_at': at.toUtc().toIso8601String()})
+          .eq('id', itemId);
+
+  @override
   Future<void> upsertItems(List<Map<String, Object?>> rows) async =>
       (await _client()).from('items').upsert(rows, onConflict: 'id');
 
