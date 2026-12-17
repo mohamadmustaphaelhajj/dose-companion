@@ -7,6 +7,7 @@ import '../app/providers.dart';
 import '../app/today.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../reminders/reminder_text.dart';
+import '../scan/label_scanner.dart';
 import '../scan/live_label_reader.dart';
 import 'add_item_screen.dart';
 import 'family_screen.dart';
@@ -426,7 +427,13 @@ class _DoseCard extends ConsumerWidget {
         await _take(context, ref);
         return null;
       case LiveUsePhoto():
-        final text = await ref.read(labelScannerProvider).readLabel();
+        final String? text;
+        try {
+          text = await ref.read(labelScannerProvider).readLabel();
+        } on LabelReadException catch (e) {
+          if (context.mounted) showReadFailure(context, e);
+          return null;
+        }
         if (text == null) return null;
         return ref.read(todayServiceProvider).checkBottle(entry, text);
     }
@@ -748,4 +755,15 @@ class _WhenNeededCard extends ConsumerWidget {
         .undoWhenNeeded(entry, ref.read(clockProvider)());
     await afterChange(ref, l10n);
   }
+}
+
+/// Says the phone couldn't read a photo, with the reason for testing.
+void showReadFailure(BuildContext context, LabelReadException e) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      key: const Key('readFailure'),
+      duration: const Duration(seconds: 10),
+      content: Text(AppLocalizations.of(context).labelReadFailed(e.detail)),
+    ),
+  );
 }

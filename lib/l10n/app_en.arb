@@ -985,5 +985,14 @@
   "bottleCheckSwitch": "Check the bottle with the camera",
   "@bottleCheckSwitch": {
     "description": "Switch on a medication: whether the dose-time bottle check is offered"
+  },
+  "labelReadFailed": "The phone couldn't read the photo. Try again, or type it in. ({detail})",
+  "@labelReadFailed": {
+    "description": "A photo of a label failed to be read; {detail} is a technical reason in English, kept for testing",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
   }
 }
