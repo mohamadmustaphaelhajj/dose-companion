@@ -200,5 +200,7 @@
   "cameraDeniedTitle": "Appareil photo désactivé",
   "cameraDeniedBody": "L’application n’a pas accès à l’appareil photo. Pour l’activer, ouvrez les Réglages du téléphone, trouvez Dose Companion et autorisez l’appareil photo. Vous pouvez toujours toucher « Pris ».",
   "bottleCheckSwitch": "Vérifier le flacon avec l’appareil photo",
-  "labelReadFailed": "Le téléphone n’a pas pu lire la photo. Réessayez ou tapez-le. ({detail})"
+  "labelReadFailed": "Le téléphone n’a pas pu lire la photo. Réessayez ou tapez-le. ({detail})",
+  "liveScanHold": "Tenez l’étiquette à plat devant l’appareil photo, avec une bonne lumière. Elle se remplit toute seule.",
+  "liveScanUse": "Utiliser ce qui est visible"
 }
