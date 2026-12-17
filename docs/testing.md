@@ -30,6 +30,7 @@ CI runs the same on every push, plus gitleaks and an Android debug build.
 | 2026-12-17 | Backend: claimed patient creates a caregiver code, family member redeems it and sees doses, patient sees and removes them, removed member sees nothing | Passed, rolled back | Live project, ca-central-1 |
 | 2026-12-17 | Family member's side: first invite asks the patient's name (family never sees "Me") and syncs it; join with a code (spaces, dashes, lowercase accepted); wrong, expired and short codes explained; the helped person's day from the server with statuses and "last update from their phone", or a plain "may be offline" | 71 app tests passed in total | Cloud container, Flutter 3.50.3 |
 | 2026-12-17 | Chosen language remembered after restart (also used by reminder buttons in the background); family member sees the patient's phone checklist (notifications, alarms, battery) from its last report | 72 app tests passed in total | Cloud container, Flutter 3.50.3 |
+| 2026-12-17 | Family member records a dose for the person they help: asks first, cancel records nothing, the record is `caregiver_recorded` by them for the right patient and dose; taken and skipped doses offer no button | 73 app tests passed in total | Cloud container, Flutter 3.50.3 |
 
 Not yet tested: the app talking to the live backend (needs anonymous sign-in turned on, and a phone), anything on a phone, including reminder buttons tapped while the app is closed (they run in a background isolate). Device and manual acceptance checks start with the first installable builds.
 

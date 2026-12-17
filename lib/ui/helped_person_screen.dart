@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/caregiver.dart';
+import '../app/family.dart' show OfflineException;
 import '../app/providers.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'today_screen.dart' show formatInstant, formatLocalTime;
@@ -58,7 +59,7 @@ class HelpedPersonScreen extends ConsumerWidget {
               const SizedBox(height: 12),
               if (person.doses.isEmpty)
                 Text(l10n.helpedEmpty, style: theme.textTheme.titleMedium),
-              for (final d in person.doses) _DoseRow(dose: d),
+              for (final d in person.doses) _DoseRow(person: person, dose: d),
             ],
           ],
         ),
@@ -79,12 +80,48 @@ class HelpedPersonScreen extends ConsumerWidget {
   }
 }
 
-class _DoseRow extends StatelessWidget {
-  const _DoseRow({required this.dose});
+class _DoseRow extends ConsumerWidget {
+  const _DoseRow({required this.person, required this.dose});
+  final HelpedPerson person;
   final HelpedDose dose;
 
+  Future<void> _record(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(l10n.helpedRecordTitle(dose.itemName)),
+        content: Text(l10n.helpedRecordBody(person.name)),
+        actions: [
+          TextButton(
+            key: const Key('dialogCancel'),
+            onPressed: () => Navigator.of(c).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const Key('dialogConfirm'),
+            onPressed: () => Navigator.of(c).pop(true),
+            child: Text(l10n.helpedRecord),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await ref
+          .read(caregiverServiceProvider)
+          .recordTaken(person, dose, ref.read(clockProvider)());
+    } on AlreadyTakenException {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.helpedAlreadyTaken)));
+    } on OfflineException {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.familyOffline)));
+    }
+    ref.invalidate(helpedProvider);
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final state = dose.state;
@@ -105,6 +142,14 @@ class _DoseRow extends StatelessWidget {
         DoseStatus.skipped => l10n.statusSkipped,
         DoseStatus.unsure => l10n.statusUnsure,
       }),
+      trailing:
+          state.status == DoseStatus.taken || state.status == DoseStatus.skipped
+          ? null
+          : TextButton(
+              key: Key('record-${dose.slot.key}'),
+              onPressed: () => _record(context, ref),
+              child: Text(l10n.helpedRecord),
+            ),
     );
   }
 }

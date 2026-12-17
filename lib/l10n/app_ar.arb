@@ -89,5 +89,9 @@
   "helpedNeverHeard": "لا يوجد تحديث من هاتفه بعد. ربما يكون غير متصل.",
   "healthNotifications": "الإشعارات",
   "healthAlarms": "المنبّهات",
-  "healthBattery": "البطارية"
+  "healthBattery": "البطارية",
+  "helpedRecord": "تسجيل كمأخوذ",
+  "helpedRecordTitle": "تسجيل {item} كمأخوذ؟",
+  "helpedRecordBody": "افعل ذلك فقط إذا أعطيته بنفسك، أو رأيت {name} يأخذه، أو أخبرك بذلك. سيظهر أنه مسجّل من قِبلك.",
+  "helpedAlreadyTaken": "هذه الجرعة مسجّلة كمأخوذة بالفعل."
 }

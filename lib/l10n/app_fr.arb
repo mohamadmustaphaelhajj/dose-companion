@@ -89,5 +89,9 @@
   "helpedNeverHeard": "Aucune nouvelle de son téléphone pour l’instant. Il est peut-être hors ligne.",
   "healthNotifications": "Notifications",
   "healthAlarms": "Alarmes",
-  "healthBattery": "Batterie"
+  "healthBattery": "Batterie",
+  "helpedRecord": "Marquer pris",
+  "helpedRecordTitle": "Enregistrer {item} comme pris ?",
+  "helpedRecordBody": "Faites-le seulement si vous l’avez donné, si vous avez vu {name} le prendre ou si on vous l’a dit. Il sera indiqué comme enregistré par vous.",
+  "helpedAlreadyTaken": "Cette prise est déjà enregistrée."
 }

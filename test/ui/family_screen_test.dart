@@ -131,6 +131,13 @@ void main() {
     }) => {
       'persons': [
         {'id': 'mom', 'role': 'patient', 'display_name': 'Mom'},
+        {
+          'id': 'sam',
+          'role': 'caregiver',
+          'display_name': 'Sam',
+          'auth_user_id': 'user-1',
+          'removed_at': null,
+        },
       ],
       'items': [
         {'id': itemId, 'display_name': 'Fictionol', 'archived_at': null},
@@ -233,6 +240,32 @@ void main() {
       expect(find.textContaining('may be offline'), findsOneWidget);
       expect(find.byKey(const Key('phoneHealth')), findsNothing);
       expect(find.text('Due'), findsNWidgets(2));
+    });
+
+    testWidgets('record a dose for them, after asking', (tester) async {
+      remote.helpedCircles.add(circle);
+      remote.snapshots[circle] = snapshot();
+      await openFamily(tester);
+      await tester.tap(find.byKey(Key('helped-$circle')));
+      await tester.pumpAndSettle();
+      const key = 'record-item-1|v1|2026-12-16|08:00|0';
+      await tester.tap(find.byKey(const Key(key)));
+      await tester.pumpAndSettle();
+      expect(find.text('Record Fictionol as taken?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('dialogCancel')));
+      await tester.pumpAndSettle();
+      expect(remote.events, isEmpty);
+
+      await tester.tap(find.byKey(const Key(key)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('dialogConfirm')));
+      await tester.pumpAndSettle();
+      final row = remote.events.values.single;
+      expect(row['type'], 'caregiver_recorded');
+      expect(row['evidence_level'], 'caregiver_recorded');
+      expect(row['created_by'], 'sam');
+      expect(row['patient_id'], 'mom');
+      expect(row['slot_key'], 'item-1|v1|2026-12-16|08:00|0');
     });
   });
 }

@@ -190,7 +190,10 @@ final familyProvider = FutureProvider<List<FamilyMember>>(
 );
 
 final caregiverServiceProvider = Provider<CaregiverService>(
-  (ref) => CaregiverService(ref.watch(remoteApiProvider)),
+  (ref) => CaregiverService(
+    ref.watch(remoteApiProvider),
+    () => ref.read(repositoryProvider).deviceId(),
+  ),
 );
 
 /// People this phone's account helps, with today's doses. Invalidate to
