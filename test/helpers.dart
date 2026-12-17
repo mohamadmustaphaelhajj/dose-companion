@@ -380,22 +380,32 @@ class FakeLabelScanner implements LabelScanner {
   /// When set, reading fails with this reason.
   String? failure;
 
-  /// What "Mark on a photo" returns.
-  MarkablePhoto? markable;
-  var markDisposed = 0;
+  /// Photos "Mark it on a photo" takes, in order; null when they run out
+  /// (the person cancelled the camera).
+  final photos = <LabelPhoto>[];
+  var photosTaken = 0;
+  var photosDeleted = 0;
+
+  /// What each highlighted area reads as, in order; '' when they run out.
+  final areaTexts = <String>[];
+  final areasRead = <Rect>[];
 
   @override
-  Future<MarkablePhoto?> takeMarkablePhoto() async {
-    reads++;
+  Future<LabelPhoto?> takePhoto() async {
     if (failure case final f?) throw LabelReadException(f);
-    final m = markable;
-    if (m == null) return null;
-    return MarkablePhoto(
-      path: m.path,
-      size: m.size,
-      lines: m.lines,
-      onDispose: () async => markDisposed++,
+    if (photosTaken >= photos.length) return null;
+    final p = photos[photosTaken++];
+    return LabelPhoto(
+      path: p.path,
+      size: p.size,
+      onDispose: () async => photosDeleted++,
     );
+  }
+
+  @override
+  Future<String> readArea(LabelPhoto photo, Rect area) async {
+    areasRead.add(area);
+    return areaTexts.isEmpty ? '' : areaTexts.removeAt(0);
   }
 
   @override
