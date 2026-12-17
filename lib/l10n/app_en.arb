@@ -923,5 +923,9 @@
         "type": "String"
       }
     }
+  },
+  "reminderCheck": "Show the bottle",
+  "@reminderCheck": {
+    "description": "Reminder button: open the app to check the bottle"
   }
 }

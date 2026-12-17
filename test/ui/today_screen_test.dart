@@ -139,6 +139,7 @@ void main() {
     expect(notifications.labels, (
       snooze: 'Snooze 10 min',
       unsure: "I'm not sure",
+      check: 'Show the bottle',
     ));
     await addMedication(tester, 'Fictionol');
     final ring = notifications.scheduled.first;

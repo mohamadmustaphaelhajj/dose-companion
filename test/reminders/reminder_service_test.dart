@@ -24,6 +24,7 @@ void main() {
     body: r.itemNames.join(', '),
     snooze: 'snooze',
     unsure: 'unsure',
+    check: 'check',
   );
 
   setUp(() async {

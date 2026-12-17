@@ -186,5 +186,6 @@
   "bottleChecked": "Flacon vérifié",
   "dinLooking": "Vérification du DIN auprès de Santé Canada…",
   "dinFound": "Santé Canada indique ce DIN comme {product}.",
-  "dinMismatch": "L’étiquette indique {label}, mais Santé Canada indique {listed} pour ce DIN. Vérifiez le dosage."
+  "dinMismatch": "L’étiquette indique {label}, mais Santé Canada indique {listed} pour ce DIN. Vérifiez le dosage.",
+  "reminderCheck": "Montrer le flacon"
 }

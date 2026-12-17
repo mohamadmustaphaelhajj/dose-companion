@@ -55,6 +55,11 @@ class LocalNotificationsGateway implements NotificationGateway {
               _iosCategory,
               actions: [
                 DarwinNotificationAction.plain(
+                  ReminderActions.check,
+                  labels.check,
+                  options: {DarwinNotificationActionOption.foreground},
+                ),
+                DarwinNotificationAction.plain(
                   ReminderActions.snooze,
                   labels.snooze,
                 ),
@@ -74,6 +79,17 @@ class LocalNotificationsGateway implements NotificationGateway {
       },
       onDidReceiveBackgroundNotificationResponse: onReminderActionInBackground,
     );
+    // "Show the bottle" may have started the app: hand it over once ready.
+    final launch = await _plugin.getNotificationAppLaunchDetails();
+    final response = launch?.notificationResponse;
+    if (onAction != null &&
+        (launch?.didNotificationLaunchApp ?? false) &&
+        response?.actionId == ReminderActions.check) {
+      await onAction(
+        ReminderActions.check,
+        ReminderActions.slotKeys(response!.payload),
+      );
+    }
     final android = _android;
     await android?.createNotificationChannel(ringChannel);
     await android?.createNotificationChannel(followUpChannel);
@@ -182,6 +198,11 @@ class LocalNotificationsGateway implements NotificationGateway {
               : AudioAttributesUsage.notification,
           visibility: NotificationVisibility.public,
           actions: [
+            AndroidNotificationAction(
+              ReminderActions.check,
+              text.check,
+              showsUserInterface: true,
+            ),
             AndroidNotificationAction(ReminderActions.snooze, text.snooze),
             AndroidNotificationAction(ReminderActions.unsure, text.unsure),
           ],

@@ -69,9 +69,30 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
     await syncNow(ref, l10n);
   }
 
+  /// "Show the bottle" on a reminder: check the first of its doses that is
+  /// still open and has something to match. Otherwise Today is simply shown.
+  Future<void> _checkFromReminder(List<String> slotKeys) async {
+    final service = ref.read(todayServiceProvider);
+    final now = ref.read(clockProvider)();
+    for (final key in slotKeys) {
+      final entry = await service.entryFor(key, now);
+      if (entry == null ||
+          entry.state.status == DoseStatus.taken ||
+          !canCheckBottle(entry.item)) {
+        continue;
+      }
+      if (!mounted) return;
+      await _DoseCard(entry: entry).checkBottle(context, ref);
+      return;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    ref.listen(bottleCheckRequestProvider, (_, request) {
+      if (request != null) _checkFromReminder(request.slotKeys);
+    });
     final today = ref.watch(todayProvider);
     return Scaffold(
       appBar: AppBar(
@@ -282,7 +303,7 @@ class _DoseCard extends ConsumerWidget {
                   ),
                   icon: const Icon(Icons.document_scanner_outlined),
                   label: Text(l10n.checkBottle),
-                  onPressed: () => _checkBottle(context, ref),
+                  onPressed: () => checkBottle(context, ref),
                 ),
               ),
           ],
@@ -294,7 +315,7 @@ class _DoseCard extends ConsumerWidget {
   /// Reads the bottle's label and says whether it is the dose due (spec
   /// 10.3). Only "Right bottle" offers to record; anything else records
   /// nothing, and "I took it" on the card still works as before.
-  Future<void> _checkBottle(BuildContext context, WidgetRef ref) async {
+  Future<void> checkBottle(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
     final text = await ref.read(labelScannerProvider).readLabel();
     if (text == null || !context.mounted) return;
@@ -342,7 +363,7 @@ class _DoseCard extends ConsumerWidget {
           yes: l10n.retry,
           key: const Key('bottleUnsure'),
         );
-        if (again && context.mounted) await _checkBottle(context, ref);
+        if (again && context.mounted) await checkBottle(context, ref);
     }
   }
 
