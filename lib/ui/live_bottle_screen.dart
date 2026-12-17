@@ -31,6 +31,9 @@ final class LiveLogMyself extends LiveCheckOutcome {
   const LiveLogMyself();
 }
 
+/// Which camera the bottle check last used on this phone: front or back.
+const bottleCameraSetting = 'bottle_camera';
+
 /// No progress for this long offers the one-tap way out (spec 10.3, 17).
 const liveCheckTimeout = Duration(seconds: 8);
 
@@ -133,7 +136,13 @@ class _LiveBottleScreenState extends ConsumerState<LiveBottleScreen>
       _detach();
     });
     await _reopen();
-    if (mounted) setState(() => _switching = false);
+    if (!mounted) return;
+    setState(() => _switching = false);
+    if (_session != null) {
+      await ref
+          .read(repositoryProvider)
+          .putSetting(bottleCameraSetting, _front ? 'front' : 'back');
+    }
   }
 
   void _restartTimer() {

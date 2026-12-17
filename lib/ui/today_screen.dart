@@ -370,7 +370,11 @@ class _DoseCard extends ConsumerWidget {
   /// go back, refused the camera, or log the dose themselves instead.
   Future<BottleResult?> _readBottle(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
-    const front = false;
+    // The side last used on this phone (spec 11: remember per device).
+    final front =
+        await ref.read(repositoryProvider).setting(bottleCameraSetting) ==
+        'front';
+    if (!context.mounted) return null;
     LiveCheckOutcome? outcome;
     try {
       final session = await ref
