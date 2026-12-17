@@ -118,6 +118,31 @@ void main() {
     },
   );
 
+  test('a bottle check before a take is kept and read back', () async {
+    final checked = DoseEvent(
+      id: 'checked',
+      slotKey: slot,
+      itemId: 'item-1',
+      type: DoseEventType.taken,
+      occurredAt: t0,
+      recordedAt: t0,
+      deviceId: 'mom-phone',
+      createdBy: 'mom',
+      evidence: EvidenceLevel.selfReported,
+      bottleMatched: true,
+    );
+    await journal.recordLocal(checked, patientId: 'mom');
+    final back = (await journal.eventsForSlot(slot)).single;
+    expect(back.bottleMatched, isTrue);
+    expect(back.evidence, EvidenceLevel.selfReported);
+    final row = (await journal.pendingRows()).single;
+    expect(row.verification, '{"bottle":"label_exact"}');
+    // Server rows use the same object; an empty one means no check.
+    expect(DoseJournal.bottleMatchedIn({'bottle': 'label_exact'}), isTrue);
+    expect(DoseJournal.bottleMatchedIn(const <String, Object?>{}), isFalse);
+    expect(DoseJournal.bottleMatchedIn(null), isFalse);
+  });
+
   test('unsure is preserved after a later take', () async {
     await journal.recordLocal(ev(DoseEventType.unsure), patientId: 'mom');
     await journal.recordLocal(ev(DoseEventType.taken), patientId: 'mom');

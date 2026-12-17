@@ -28,6 +28,7 @@ abstract final class ServerRows {
         : _byName(DoseJournal.evidenceNames, r['evidence_level']),
     undoesEventId: r['undoes_event_id'] as String?,
     confirmedEarly: r['confirmed_early'] as bool? ?? false,
+    bottleMatched: DoseJournal.bottleMatchedIn(r['verification']),
   );
 
   static Schedule schedule(Map<String, Object?> r) => Schedule(

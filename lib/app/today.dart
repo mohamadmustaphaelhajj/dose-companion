@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:domain/domain.dart';
 
 import '../data/local/care_repository.dart';
@@ -19,6 +21,42 @@ final class TodayEntry {
 }
 
 /// What tapping "Taken" needs first.
+/// What reading a bottle's label at dose time found (spec 8.1, 10.3).
+sealed class BottleResult {
+  const BottleResult();
+}
+
+/// Name (or alias) and exact strength both found: the right bottle.
+final class BottleMatched extends BottleResult {
+  const BottleMatched();
+}
+
+/// The same medication with another strength: possibly a new prescription.
+/// Never accepted and never updates anything silently.
+final class BottleDifferentStrength extends BottleResult {
+  const BottleDifferentStrength(this.labelStrengths);
+
+  /// The strengths printed on the label, for example `['25 mg']`.
+  final List<String> labelStrengths;
+}
+
+/// Another of this person's medications, not the one due.
+final class BottleOtherItem extends BottleResult {
+  const BottleOtherItem(this.item);
+  final ItemRow item;
+}
+
+/// Not confirmed: unreadable, or not one of this person's medications.
+final class BottleNotConfirmed extends BottleResult {
+  const BottleNotConfirmed();
+}
+
+/// Whether a dose can be checked against its bottle: prescriptions with a
+/// strength that normalizes, since a name alone could pick the wrong one of
+/// two strengths (spec 8.1).
+bool canCheckBottle(ItemRow item) =>
+    item.kind == 'prescription' && Strength.key(item.strengthText).isNotEmpty;
+
 sealed class TakeCheck {
   const TakeCheck();
 }
@@ -353,12 +391,48 @@ class TodayService {
     return const TakeOk();
   }
 
+  /// Reads a bottle's label text against the dose due (spec 8.1, 10.3).
+  /// Nothing is recorded here: the person still says they took it.
+  Future<BottleResult> checkBottle(TodayEntry entry, String labelText) async {
+    BottleVerdict verdict(ItemRow item) => LabelMatcher.labelExact(
+      labelText,
+      name: item.displayName,
+      aliases: [for (final a in jsonDecode(item.aliases) as List) '$a'],
+      strength: item.strengthText,
+    );
+    switch (verdict(entry.item)) {
+      case BottleVerdict.match:
+        return const BottleMatched();
+      case BottleVerdict.differentStrength:
+        final key = Strength.key(entry.item.strengthText);
+        return BottleDifferentStrength(
+          LabelMatcher.strengthsIn(labelText).where((s) => s != key).toList()
+            ..sort(),
+        );
+      case BottleVerdict.noMatch:
+        final others = (await _repo.itemRows()).values.where(
+          (i) =>
+              i.id != entry.item.id &&
+              i.archivedAt == null &&
+              canCheckBottle(i),
+        );
+        for (final other in others) {
+          if (verdict(other) == BottleVerdict.match) {
+            return BottleOtherItem(other);
+          }
+        }
+        return const BottleNotConfirmed();
+    }
+  }
+
   /// Records a self-reported take. The person has already answered any
-  /// early or recent-dose question when [confirmed] is true.
+  /// early or recent-dose question when [confirmed] is true. [bottleMatched]
+  /// notes that the label was checked first.
   Future<void> recordTaken(
     TodayEntry entry,
     DateTime now, {
     bool confirmed = false,
+    bool bottleMatched = false,
   }) async {
     final refusal = checkNewRecord(
       current: entry.state,
@@ -378,6 +452,7 @@ class TodayService {
       DoseEventType.taken,
       evidence: EvidenceLevel.selfReported,
       confirmedEarly: now.isBefore(entry.slot.scheduledAt),
+      bottleMatched: bottleMatched,
     );
   }
 
@@ -404,6 +479,7 @@ class TodayService {
     EvidenceLevel? evidence,
     String? undoesEventId,
     bool confirmedEarly = false,
+    bool bottleMatched = false,
   }) async {
     final patient = await _repo.patient();
     if (patient == null) throw StateError('No patient on this phone.');
@@ -421,6 +497,7 @@ class TodayService {
         evidence: evidence,
         undoesEventId: undoesEventId,
         confirmedEarly: confirmedEarly,
+        bottleMatched: bottleMatched,
       ),
       patientId: patient.id,
     );

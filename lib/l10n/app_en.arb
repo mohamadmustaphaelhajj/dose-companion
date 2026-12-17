@@ -806,5 +806,68 @@
         "type": "String"
       }
     }
+  },
+  "checkBottle": "Check the bottle",
+  "@checkBottle": {
+    "description": "Button: read the bottle label before taking a dose"
+  },
+  "bottleRightTitle": "Right bottle",
+  "@bottleRightTitle": {
+    "description": "The label matched the dose due"
+  },
+  "bottleRightBody": "This is {name} {strength}.",
+  "@bottleRightBody": {
+    "description": "Which medication the label matched",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "strength": {
+        "type": "String"
+      }
+    }
+  },
+  "bottleDifferentTitle": "Different strength",
+  "@bottleDifferentTitle": {
+    "description": "Same medication, another strength on the label"
+  },
+  "bottleDifferentBody": "This label says {found}, but {name} is saved as {strength}. It may be a new prescription. Check before taking it.",
+  "@bottleDifferentBody": {
+    "description": "Explains a strength mismatch",
+    "placeholders": {
+      "found": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "strength": {
+        "type": "String"
+      }
+    }
+  },
+  "bottleOtherTitle": "Another medication",
+  "@bottleOtherTitle": {
+    "description": "The label matched a different medication"
+  },
+  "bottleOtherBody": "This is {other}, not {name}. Find the {name} bottle.",
+  "@bottleOtherBody": {
+    "description": "Wrong bottle",
+    "placeholders": {
+      "other": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bottleUnsureTitle": "Couldn’t confirm the bottle",
+  "@bottleUnsureTitle": {
+    "description": "Label not matched"
+  },
+  "bottleUnsureBody": "Hold the label close to the camera in good light and try again. You can still record the dose yourself.",
+  "@bottleUnsureBody": {
+    "description": "Help when the label was not matched"
   }
 }

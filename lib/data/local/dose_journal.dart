@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:domain/domain.dart';
 import 'package:drift/drift.dart';
 
@@ -168,7 +170,17 @@ class DoseJournal {
         ),
         undoesEventId: Value(e.undoesEventId),
         confirmedEarly: Value(e.confirmedEarly),
+        verification: Value(jsonEncode(verificationJson(e))),
       );
+
+  /// The event's `verification` object (spec 10.3 step 4: the path used).
+  static Map<String, Object?> verificationJson(DoseEvent e) =>
+      e.bottleMatched ? const {'bottle': 'label_exact'} : const {};
+
+  /// Whether a stored or server `verification` object records a matched
+  /// bottle.
+  static bool bottleMatchedIn(Object? verification) =>
+      verification is Map && verification['bottle'] != null;
 
   /// Journal rows waiting to be uploaded, oldest first, so an undo follows
   /// the take it reverses.
@@ -197,6 +209,7 @@ class DoseJournal {
               .key,
     undoesEventId: r.undoesEventId,
     confirmedEarly: r.confirmedEarly,
+    bottleMatched: bottleMatchedIn(jsonDecode(r.verification)),
   );
 
   /// Stored and server spellings of event types and evidence levels.
