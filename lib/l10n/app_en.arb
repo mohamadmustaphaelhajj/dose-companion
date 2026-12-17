@@ -924,6 +924,15 @@
       }
     }
   },
+  "scanAnotherSide": "{n, plural, =1{Read another side (1 read so far)} other{Read another side ({n} read so far)}}",
+  "@scanAnotherSide": {
+    "description": "Button: photograph more of a wrapped label",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "reminderCheck": "Show the bottle",
   "@reminderCheck": {
     "description": "Reminder button: open the app to check the bottle"
