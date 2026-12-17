@@ -1,7 +1,10 @@
 name: CI
 
 on:
+  # Pull requests run once on their own event; pushes to main run after a
+  # merge. Running both for every PR push doubled the slow macOS queue.
   push:
+    branches: [main]
   pull_request:
 
 permissions:
