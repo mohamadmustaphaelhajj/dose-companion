@@ -52,6 +52,19 @@ class FakeNotifications implements NotificationGateway {
     return current.notifications;
   }
 
+  /// Battery saving state; asking grants it.
+  var battery = true;
+  var batteryAsked = 0;
+
+  @override
+  Future<bool> batteryUnrestricted() async => battery;
+
+  @override
+  Future<void> requestBatteryUnrestricted() async {
+    batteryAsked++;
+    battery = true;
+  }
+
   @override
   Future<void> cancelAll() async => scheduled.clear();
 

@@ -220,5 +220,21 @@
   "reminderUnsure": "I'm not sure",
   "@reminderUnsure": {
     "description": "Notification button: the person does not remember whether they took the dose. Records 'unsure', never 'taken'. Keep short."
+  },
+  "batteryTitle": "Keep reminders on time",
+  "@batteryTitle": {
+    "description": "Title of the card asking to exempt the app from battery optimisation."
+  },
+  "batteryBody": "This phone may pause Dose Companion to save battery, which can delay reminders. Let it run in the background.",
+  "@batteryBody": {
+    "description": "Explains why battery saving delays reminders."
+  },
+  "batteryPhoneSettings": "Some phones also have their own battery settings. If reminders still come late, look there for Dose Companion and choose “No restrictions”.",
+  "@batteryPhoneSettings": {
+    "description": "Hint about manufacturer battery settings (Samsung, Xiaomi, etc.)."
+  },
+  "batteryButton": "Allow",
+  "@batteryButton": {
+    "description": "Opens the system question to let the app run in the background."
   }
 }
