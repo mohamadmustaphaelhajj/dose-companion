@@ -2,3 +2,13 @@ title = "dose-companion"
 
 [extend]
 useDefault = true
+
+# The Supabase publishable key is public by design: it ships inside every
+# copy of the app and row-level security protects the data (docs/decisions.md).
+# Only that key, only in lib/config.dart. Secret and service-role keys are
+# still caught everywhere.
+[[allowlists]]
+description = "Supabase publishable key (public)"
+condition = "AND"
+paths = ['''^lib/config\.dart$''']
+regexes = ['''sb_publishable_[A-Za-z0-9_-]+''']
