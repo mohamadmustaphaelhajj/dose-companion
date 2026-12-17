@@ -114,5 +114,11 @@
   "onboardAlarmsBody": "لكي ترنّ التذكيرات في موعدها تماماً، يحتاج Dose Companion إلى ضبط المنبّهات. ستفتح صفحة الإعدادات: فعّلها لـ Dose Companion ثم عُد.",
   "onboardAllow": "سماح",
   "onboardNotNow": "ليس الآن",
-  "helpingUseReminders": "أتناول أدوية أيضاً على هذا الهاتف"
+  "helpingUseReminders": "أتناول أدوية أيضاً على هذا الهاتف",
+  "helpedTakenOfDue": "تم تناول {taken} من {due} حتى الآن اليوم",
+  "helpedLateTitle": "لم يُسجَّل بعد",
+  "helpedLateDose": "{name} الساعة {time}",
+  "helpedPhoneQuiet": "لا تحديث من هاتف {name} منذ ذلك الوقت. ربما هو غير متصل.",
+  "helpedLateCount": "لم تُسجَّل بعد: {count}",
+  "helpedOnTrack": "لا شيء متأخر"
 }

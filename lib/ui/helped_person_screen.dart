@@ -96,6 +96,7 @@ class HelpedPersonScreen extends ConsumerWidget {
                 ),
               ],
               const SizedBox(height: 12),
+              _Summary(person: person, now: ref.read(clockProvider)()),
               if (person.doses.isEmpty)
                 Text(l10n.helpedEmpty, style: theme.textTheme.titleMedium),
               for (final d in person.doses) _DoseRow(person: person, dose: d),
@@ -268,6 +269,69 @@ class _Check extends StatelessWidget {
         ),
         const SizedBox(width: 4),
         Text(label, style: theme.textTheme.bodyLarge),
+      ],
+    );
+  }
+}
+
+/// "2 of 3 taken so far today" and, when needed, a banner listing doses not
+/// recorded 30 minutes after their time (spec 13). If the phone has been
+/// quiet since then, says it may be offline rather than implying a miss.
+class _Summary extends StatelessWidget {
+  const _Summary({required this.person, required this.now});
+  final HelpedPerson person;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final counts = person.takenOfDue(now);
+    final late = person.late(now);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (counts.due > 0)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              l10n.helpedTakenOfDue(counts.taken, counts.due),
+              key: const Key('takenOfDue'),
+              style: theme.textTheme.titleLarge,
+            ),
+          ),
+        if (late.isNotEmpty)
+          Card(
+            key: const Key('lateBanner'),
+            color: theme.colorScheme.errorContainer,
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(l10n.helpedLateTitle, style: theme.textTheme.titleLarge),
+                  const SizedBox(height: 4),
+                  for (final d in late)
+                    Text(
+                      l10n.helpedLateDose(
+                        d.itemName,
+                        formatLocalTime(context, d.slot.time),
+                      ),
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                  if (person.phoneQuietSince(late.first.slot.scheduledAt)) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.helpedPhoneQuiet(person.name),
+                      key: const Key('phoneQuiet'),
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }

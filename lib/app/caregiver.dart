@@ -76,6 +76,33 @@ final class HelpedPerson {
   /// What their phone last said about delivering reminders (spec 7.3), or
   /// null before its first report.
   final PhoneHealth? phone;
+
+  /// Default caregiver "late" threshold (spec 6.9, 13).
+  static const lateAfter = Duration(minutes: 30);
+
+  /// Doses due by [now] and how many of them are taken.
+  ({int taken, int due}) takenOfDue(DateTime now) {
+    final due = doses.where((d) => !d.slot.scheduledAt.isAfter(now));
+    return (
+      taken: due.where((d) => d.state.status == DoseStatus.taken).length,
+      due: due.length,
+    );
+  }
+
+  /// Doses still not recorded [lateAfter] past their time. Skipped and
+  /// "not sure" doses were answered, so they are not late.
+  List<HelpedDose> late(DateTime now) => [
+    for (final d in doses)
+      if ((d.state.status == DoseStatus.pending ||
+              d.state.status == DoseStatus.missed) &&
+          !now.isBefore(d.slot.scheduledAt.add(lateAfter)))
+        d,
+  ];
+
+  /// True when the phone has not reported since the earliest late dose was
+  /// due, so "late" may only mean "offline" (spec 13 no_confirmation).
+  bool phoneQuietSince(DateTime t) =>
+      lastHeardFrom == null || lastHeardFrom!.isBefore(t);
 }
 
 /// "Mom's phone: notifications ✓, alarms ✓, battery ✓" (spec 7.3).
