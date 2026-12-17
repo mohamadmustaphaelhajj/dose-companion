@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/providers.dart';
 import '../l10n/generated/app_localizations.dart';
-import 'today_screen.dart' show formatInstant, formatLocalTime;
+import 'today_screen.dart' show formatLocalTime, takenText;
 
 /// The last 14 days of doses, newest first. Read-only; patient wording
 /// says "Not recorded" rather than "Missed" (spec 6.9).
@@ -53,9 +53,7 @@ class HistoryScreen extends ConsumerWidget {
                         ),
                         title: Text(e.item.displayName),
                         subtitle: Text(switch (e.state.status) {
-                          DoseStatus.taken => l10n.statusTakenAt(
-                            formatInstant(context, e.state.takenAt!),
-                          ),
+                          DoseStatus.taken => takenText(context, e.state),
                           DoseStatus.skipped => l10n.statusSkipped,
                           DoseStatus.unsure => l10n.statusUnsure,
                           DoseStatus.missed => l10n.statusNotRecorded,

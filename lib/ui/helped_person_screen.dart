@@ -8,7 +8,7 @@ import '../app/providers.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'add_item_screen.dart';
 import 'helped_history_screen.dart';
-import 'today_screen.dart' show formatInstant, formatLocalTime;
+import 'today_screen.dart' show formatInstant, formatLocalTime, takenText;
 
 /// Today for someone this phone helps, read from the server. Says when their
 /// phone last reported, so old data never looks current (spec 5.3).
@@ -247,9 +247,7 @@ class _DoseRow extends ConsumerWidget {
       title: Text(dose.itemName, style: theme.textTheme.titleMedium),
       subtitle: Text(switch (state.status) {
         DoseStatus.pending => l10n.statusDue,
-        DoseStatus.taken => l10n.statusTakenAt(
-          formatInstant(context, state.takenAt!),
-        ),
+        DoseStatus.taken => takenText(context, state),
         DoseStatus.missed => l10n.statusMissed,
         DoseStatus.skipped => l10n.statusSkipped,
         DoseStatus.unsure => l10n.statusUnsure,

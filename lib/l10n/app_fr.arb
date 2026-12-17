@@ -182,5 +182,6 @@
   "wordsTitle": "Touchez les mots qui identifient ce flacon",
   "wordsHint": "Au moins un. Deux, c’est mieux, par exemple le nom et la quantité.",
   "wordsRequired": "Touchez au moins un mot sur le flacon.",
-  "scanBottle": "Photographier le flacon"
+  "scanBottle": "Photographier le flacon",
+  "bottleChecked": "Flacon vérifié"
 }
