@@ -134,44 +134,56 @@ class DoseJournal {
         slotKey: e.slotKey,
         itemId: e.itemId,
         patientId: patientId,
-        type: _typeName[e.type]!,
+        type: typeNames[e.type]!,
         occurredAt: e.occurredAt,
         recordedAt: e.recordedAt,
         deviceId: e.deviceId,
         createdBy: e.createdBy,
         evidenceLevel: Value(
-          e.evidence == null ? null : _evidenceName[e.evidence]!,
+          e.evidence == null ? null : evidenceNames[e.evidence]!,
         ),
         undoesEventId: Value(e.undoesEventId),
         confirmedEarly: Value(e.confirmedEarly),
       );
 
+  /// Journal rows waiting to be uploaded, oldest first, so an undo follows
+  /// the take it reverses.
+  Future<List<DoseEventRow>> pendingRows() async {
+    final ids = await pendingUpload();
+    if (ids.isEmpty) return const [];
+    return (_db.select(_db.doseEvents)
+          ..where((e) => e.id.isIn(ids))
+          ..orderBy([(e) => OrderingTerm.asc(e.recordedAt)]))
+        .get();
+  }
+
   DoseEvent _fromRow(DoseEventRow r) => DoseEvent(
     id: r.id,
     slotKey: r.slotKey,
     itemId: r.itemId,
-    type: _typeName.entries.firstWhere((x) => x.value == r.type).key,
+    type: typeNames.entries.firstWhere((x) => x.value == r.type).key,
     occurredAt: r.occurredAt.toUtc(),
     recordedAt: r.recordedAt.toUtc(),
     deviceId: r.deviceId,
     createdBy: r.createdBy,
     evidence: r.evidenceLevel == null
         ? null
-        : _evidenceName.entries
+        : evidenceNames.entries
               .firstWhere((x) => x.value == r.evidenceLevel)
               .key,
     undoesEventId: r.undoesEventId,
     confirmedEarly: r.confirmedEarly,
   );
 
-  static const _typeName = {
+  /// Stored and server spellings of event types and evidence levels.
+  static const typeNames = {
     DoseEventType.taken: 'taken',
     DoseEventType.unsure: 'unsure',
     DoseEventType.undone: 'undone',
     DoseEventType.skippedIntentionally: 'skipped_intentionally',
     DoseEventType.caregiverRecorded: 'caregiver_recorded',
   };
-  static const _evidenceName = {
+  static const evidenceNames = {
     EvidenceLevel.observed: 'observed',
     EvidenceLevel.manuallyMatched: 'manually_matched',
     EvidenceLevel.selfReported: 'self_reported',

@@ -64,6 +64,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
     await gateway.requestPermissions();
     ref.invalidate(reminderHealthProvider);
     await ref.read(remindersRefresherProvider)(l10n);
+    await syncNow(ref, l10n);
   }
 
   @override
