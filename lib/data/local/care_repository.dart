@@ -102,6 +102,8 @@ final class NewItem {
     this.kind = 'prescription',
     this.repeat = const Repeat.daily(),
     this.priority = Priority.normal,
+    this.directionsText,
+    this.din,
   });
   final String displayName;
   final String? strengthText;
@@ -111,6 +113,12 @@ final class NewItem {
 
   /// Reminder cadence only, never dose amounts (spec 7.2).
   final Priority priority;
+
+  /// The label's directions exactly as confirmed (spec 9.1 step 7).
+  final String? directionsText;
+
+  /// Canadian Drug Identification Number from the label, 8 digits.
+  final String? din;
 }
 
 /// Items, schedules and the local patient (spec 5.1). Items are archived,
@@ -270,6 +278,8 @@ class CareRepository {
               verificationMethod: 'none',
               source: 'other',
               priority: item.priority.name,
+              directionsText: Value(item.directionsText),
+              din: Value(item.din),
               createdAt: now,
               createdZone: patient.timeZone,
             ),

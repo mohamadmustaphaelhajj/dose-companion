@@ -151,5 +151,12 @@
   "whenNeededToday": "اليوم: {count}",
   "whenNeededTooSoon": "تناولته الساعة {time}. يذكر الملصق فاصل {hours} ساعات على الأقل.",
   "whenNeededMax": "سجّلت {count} اليوم، وهو الحد الأقصى المذكور على الملصق ليوم واحد.",
-  "whenNeededNotToday": "لم يؤخذ اليوم"
+  "whenNeededNotToday": "لم يؤخذ اليوم",
+  "scanLabel": "مسح الملصق",
+  "scanAgain": "مسح مرة أخرى",
+  "scanFromLabel": "من الملصق",
+  "scanDirections": "التعليمات على الملصق:",
+  "scanCheck": "تحقق من كل شيء قبل الحفظ.",
+  "scanChooseTimes": "اختر الأوقات بنفسك.",
+  "scanNothing": "تعذّرت قراءة هذا الملصق. حاول مرة أخرى في إضاءة جيدة، أو اكتبه بنفسك."
 }

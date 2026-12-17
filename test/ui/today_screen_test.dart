@@ -254,11 +254,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('nameField')), 'Weekly');
     Future<void> tapKey(String key) async {
+      // A focused text field pulls the list back to itself.
+      FocusManager.instance.primaryFocus?.unfocus();
       await tester.scrollUntilVisible(
         find.byKey(Key(key)),
         200,
         scrollable: formScrollable(),
       );
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key(key)));
       await tester.pumpAndSettle();
     }
@@ -290,11 +294,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('nameField')), 'Fictiprn');
     Future<void> tapKey(String key) async {
+      // A focused text field pulls the list back to itself.
+      FocusManager.instance.primaryFocus?.unfocus();
       await tester.scrollUntilVisible(
         find.byKey(Key(key)),
         200,
         scrollable: formScrollable(),
       );
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key(key)));
       await tester.pumpAndSettle();
     }

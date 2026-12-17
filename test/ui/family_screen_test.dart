@@ -478,11 +478,15 @@ void main() {
         'priority-high',
         'saveButton',
       ]) {
+        // A focused text field pulls the list back to itself.
+        FocusManager.instance.primaryFocus?.unfocus();
         await tester.scrollUntilVisible(
           find.byKey(Key(key)),
           200,
           scrollable: formScrollable(),
         );
+        await tester.ensureVisible(find.byKey(Key(key)));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(Key(key)));
         await tester.pumpAndSettle();
       }

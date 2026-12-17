@@ -242,6 +242,8 @@ class CaregiverService {
           'verification_params': <String, Object?>{},
           'source': 'other',
           'priority': item.priority.name,
+          'directions_text': item.directionsText,
+          'din': item.din,
           'archived_at': null,
           'created_at': utc.toIso8601String(),
           'created_zone': person.timeZone,
