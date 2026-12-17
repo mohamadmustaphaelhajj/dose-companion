@@ -52,6 +52,12 @@ class HelpingScreen extends ConsumerWidget {
                       minTileHeight: 72,
                       leading: const Icon(Icons.favorite_outline),
                       title: Text(p.name, style: theme.textTheme.titleLarge),
+                      subtitle: Text(switch (p
+                          .late(ref.read(clockProvider)())
+                          .length) {
+                        0 => l10n.helpedOnTrack,
+                        final n => l10n.helpedLateCount(n),
+                      }, key: Key('lateCount-${p.circleId}')),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(

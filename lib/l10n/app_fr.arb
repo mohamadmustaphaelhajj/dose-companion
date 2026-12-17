@@ -114,5 +114,11 @@
   "onboardAlarmsBody": "Pour que les rappels sonnent à l’heure exacte, Dose Companion doit pouvoir régler des alarmes. Une page de réglages va s’ouvrir : activez-la pour Dose Companion, puis revenez.",
   "onboardAllow": "Autoriser",
   "onboardNotNow": "Plus tard",
-  "helpingUseReminders": "Je prends aussi des médicaments sur ce téléphone"
+  "helpingUseReminders": "Je prends aussi des médicaments sur ce téléphone",
+  "helpedTakenOfDue": "{taken} sur {due} prises jusqu’ici aujourd’hui",
+  "helpedLateTitle": "Pas encore enregistré",
+  "helpedLateDose": "{name} à {time}",
+  "helpedPhoneQuiet": "Aucune nouvelle du téléphone de {name} depuis. Il est peut-être hors ligne.",
+  "helpedLateCount": "Pas encore enregistrées : {count}",
+  "helpedOnTrack": "Rien en retard"
 }

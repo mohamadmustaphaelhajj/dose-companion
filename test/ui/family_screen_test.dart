@@ -8,12 +8,16 @@ import '../helpers.dart';
 void main() {
   late FakeRemote remote;
 
-  Future<void> openFamily(WidgetTester tester, {String? language}) async {
+  Future<void> openFamily(
+    WidgetTester tester, {
+    String? language,
+    DateTime? at,
+  }) async {
     tester.platformDispatcher.localesTestValue = const [Locale('en')];
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     final db = memoryDb();
     addTearDown(db.close);
-    final clock = TestClock(DateTime.utc(2026, 12, 16, 11));
+    final clock = TestClock(at ?? DateTime.utc(2026, 12, 16, 11));
     await tester.pumpWidget(
       ProviderScope(
         overrides: testOverrides(db, clock, null, remote),
@@ -273,6 +277,81 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('historyOffline')), findsNothing);
       expect(find.text('Tuesday, December 15, 2026'), findsOneWidget);
+    });
+
+    Future<void> openMom(
+      WidgetTester tester, {
+      required DateTime at,
+      String? reportedAt,
+      List<Map<String, Object?>> events = const [],
+    }) async {
+      remote.helpedCircles.add(circle);
+      remote.snapshots[circle] = snapshot(
+        reportedAt: reportedAt,
+        events: events,
+      );
+      await openFamily(tester, at: at);
+      await tester.tap(find.byKey(Key('helped-$circle')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a dose not recorded 30 minutes on shows a late banner', (
+      tester,
+    ) async {
+      // 08:45 Toronto; her phone reported at 08:40.
+      await openMom(
+        tester,
+        at: DateTime.utc(2026, 12, 16, 13, 45),
+        reportedAt: '2026-12-16T13:40:00Z',
+      );
+      expect(find.text('0 of 1 taken so far today'), findsOneWidget);
+      expect(find.byKey(const Key('lateBanner')), findsOneWidget);
+      expect(find.text('Fictionol at 8:00 AM'), findsOneWidget);
+      expect(find.byKey(const Key('phoneQuiet')), findsNothing);
+    });
+
+    testWidgets('late with a quiet phone says it may be offline', (
+      tester,
+    ) async {
+      // Her phone last reported at 07:00, before the 08:00 dose.
+      await openMom(
+        tester,
+        at: DateTime.utc(2026, 12, 16, 13, 45),
+        reportedAt: '2026-12-16T12:00:00Z',
+      );
+      expect(find.byKey(const Key('lateBanner')), findsOneWidget);
+      expect(
+        find.text('No update from Mom’s phone since then. It may be offline.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('not late before 30 minutes, nor once taken', (tester) async {
+      await openMom(tester, at: DateTime.utc(2026, 12, 16, 13, 20));
+      expect(find.byKey(const Key('lateBanner')), findsNothing);
+      expect(find.text('0 of 1 taken so far today'), findsOneWidget);
+    });
+
+    testWidgets('a taken dose counts and is never late', (tester) async {
+      await openMom(
+        tester,
+        at: DateTime.utc(2026, 12, 16, 14),
+        events: [
+          {
+            'id': 'e1',
+            'slot_key': '$itemId|v1|2026-12-16|08:00|0',
+            'item_id': itemId,
+            'type': 'taken',
+            'occurred_at': '2026-12-16T13:02:00Z',
+            'recorded_at': '2026-12-16T13:02:00Z',
+            'device_id': 'mom-phone',
+            'created_by': 'mom',
+            'evidence_level': 'self_reported',
+          },
+        ],
+      );
+      expect(find.text('1 of 1 taken so far today'), findsOneWidget);
+      expect(find.byKey(const Key('lateBanner')), findsNothing);
     });
 
     testWidgets('a wrong or expired code says so and stays', (tester) async {

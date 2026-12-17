@@ -131,6 +131,7 @@ void main() {
     await tap(tester, 'joinSubmit');
     expect(find.byKey(const Key('helped-circle-mom')), findsOneWidget);
     expect(find.text('Mom'), findsOneWidget);
+    expect(find.text('Nothing late'), findsOneWidget);
     // A family member's phone is never asked for reminder permissions.
     expect(notifications.notificationsAsked, 0);
 

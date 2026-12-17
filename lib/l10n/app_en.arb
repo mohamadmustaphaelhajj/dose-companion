@@ -514,5 +514,55 @@
   "helpingUseReminders": "I also take medicines on this phone",
   "@helpingUseReminders": {
     "description": "Caregiver home: switch this phone to patient reminders"
+  },
+  "helpedTakenOfDue": "{taken} of {due} taken so far today",
+  "@helpedTakenOfDue": {
+    "description": "Caregiver summary of today's doses",
+    "placeholders": {
+      "taken": {
+        "type": "int"
+      },
+      "due": {
+        "type": "int"
+      }
+    }
+  },
+  "helpedLateTitle": "Not recorded yet",
+  "@helpedLateTitle": {
+    "description": "Banner title: doses 30+ minutes past their time with no record"
+  },
+  "helpedLateDose": "{name} at {time}",
+  "@helpedLateDose": {
+    "description": "One late dose in the banner",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "helpedPhoneQuiet": "No update from {name}’s phone since then. It may be offline.",
+  "@helpedPhoneQuiet": {
+    "description": "Shown when the patient's phone has not reported since the late dose was due",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "helpedLateCount": "Not recorded yet: {count}",
+  "@helpedLateCount": {
+    "description": "Caregiver home: count of late doses for a person",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "helpedOnTrack": "Nothing late",
+  "@helpedOnTrack": {
+    "description": "Caregiver home: no late doses"
   }
 }
