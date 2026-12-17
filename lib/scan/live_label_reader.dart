@@ -60,9 +60,7 @@ class MlKitLiveLabelReader implements LiveLabelReader {
     if (cameras.isEmpty) {
       throw const CameraStartException(CameraProblem.unavailable);
     }
-    final wanted = front
-        ? CameraLensDirection.front
-        : CameraLensDirection.back;
+    final wanted = front ? CameraLensDirection.front : CameraLensDirection.back;
     final camera = cameras.firstWhere(
       (c) => c.lensDirection == wanted,
       orElse: () => cameras.first,

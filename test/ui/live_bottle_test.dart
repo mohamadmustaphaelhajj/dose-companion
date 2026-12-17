@@ -262,9 +262,7 @@ void main() {
     expect(find.byKey(const Key('bottleRight')), findsOneWidget);
   });
 
-  testWidgets('the camera stops in the background and on Back', (
-    tester,
-  ) async {
+  testWidgets('the camera stops in the background and on Back', (tester) async {
     await pump(tester);
     await openLive(tester);
     final first = live.current;

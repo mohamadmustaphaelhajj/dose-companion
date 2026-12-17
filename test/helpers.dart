@@ -405,10 +405,8 @@ class FakeLiveSession implements LiveLabelSession {
   bool get canSwitch => true;
 
   @override
-  Widget preview() => const ColoredBox(
-    key: Key('livePreview'),
-    color: Color(0xFF202020),
-  );
+  Widget preview() =>
+      const ColoredBox(key: Key('livePreview'), color: Color(0xFF202020));
 
   @override
   Future<void> close() async {
