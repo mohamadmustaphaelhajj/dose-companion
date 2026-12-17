@@ -150,6 +150,20 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
                 ),
                 onPressed: _saving ? null : _scan,
               ),
+              if ((_draft != null || _words.isNotEmpty) &&
+                  _sides.length < _maxSides)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: OutlinedButton.icon(
+                    key: const Key('scanMore'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    icon: const Icon(Icons.flip_outlined),
+                    label: Text(l10n.scanAnotherSide(_sides.length)),
+                    onPressed: _saving ? null : () => _scan(another: true),
+                  ),
+                ),
               if (_draft case final draft?)
                 _DraftCard(
                   draft: draft,
@@ -439,6 +453,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   /// unclear timing is left for the person to choose (spec 9.5).
   void _setKind(String kind) => setState(() {
     _kind = kind;
+    _sides.clear();
     _draft = null;
     _din = null;
     _dinLooking = false;
@@ -476,32 +491,60 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     });
   }
 
-  Future<void> _scan() async {
+  /// Reads a label. With [another], the photo is another side of the same
+  /// bottle (wrapped text, spec 9.1 step 1): its text is read together with
+  /// the earlier sides, and fields the person already has are kept.
+  Future<void> _scan({bool another = false}) async {
     final text = await ref.read(labelScannerProvider).readLabel();
     if (text == null || !mounted) return;
+    if (!another) _sides.clear();
+    _sides.add(text);
+    final combined = _sides.join('\n');
     if (_vitamin) {
       // Vitamins keep a free-form schedule (spec 6.8); the photo only offers
       // words to tap (spec 9.2).
       setState(() {
-        _words = LabelMatcher.tokenCandidates(text);
-        _tapped.clear();
+        _words = LabelMatcher.tokenCandidates(combined);
+        if (another) {
+          _tapped.retainWhere(_words.contains);
+        } else {
+          _tapped.clear();
+          if (!_nameTyped) _name.text = '';
+        }
         _wordsError = null;
-        if (!_nameTyped) _name.text = '';
       });
       return;
     }
-    final draft = LabelParser.parse(text);
-    if (draft.din case final din?) unawaited(_lookUpDin(din));
+    final before = _draft;
+    final draft = LabelParser.parse(combined);
+    if (draft.din case final din? when !another || din != before?.din) {
+      unawaited(_lookUpDin(din));
+    }
+    if (another && before != null) {
+      setState(() {
+        _draft = draft;
+        // Fill only what is empty or still as the earlier sides read it.
+        if (_keep(_name.text, before.name) && draft.name != null) {
+          _name.text = draft.name!;
+        }
+        if (_keep(_strength.text, before.strength) && draft.strength != null) {
+          _strength.text = draft.strength!;
+        }
+      });
+      if (_sameTiming(before.timing, draft.timing)) return;
+    }
     setState(() {
       _draft = draft;
-      _din = null;
+      if (!another) _din = null;
       _locked = false;
       _everyHours = null;
       if (_pattern == SchedulePattern.everyNHours) {
         _pattern = SchedulePattern.dailyTimes;
       }
-      if (draft.name != null) _name.text = draft.name!;
-      if (draft.strength != null) _strength.text = draft.strength!;
+      if (!another) {
+        if (draft.name != null) _name.text = draft.name!;
+        if (draft.strength != null) _strength.text = draft.strength!;
+      }
       final timing = draft.timing;
       if (timing == null) return;
       if (timing.asNeeded) {
@@ -529,6 +572,20 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
         ..addAll(times);
     });
   }
+
+  /// A field may be refilled from another side when the person hasn't
+  /// changed it from what the earlier sides read.
+  static bool _keep(String field, String? earlier) =>
+      field.trim().isEmpty || field.trim() == (earlier ?? '').trim();
+
+  static bool _sameTiming(ParsedTiming? a, ParsedTiming? b) =>
+      a?.timesPerDay == b?.timesPerDay &&
+      a?.everyNHours == b?.everyNHours &&
+      (a?.asNeeded ?? false) == (b?.asNeeded ?? false);
+
+  /// Up to four photos of one label, held in memory only while adding.
+  final _sides = <String>[];
+  static const _maxSides = 4;
 
   /// Starting times for "N times a day"; the person adjusts them.
   static const _spread = {
