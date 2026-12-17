@@ -57,6 +57,12 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   String? _daysError;
   var _priority = Priority.normal;
 
+  /// As-needed limits, kept only when the label prints them.
+  var _labelHours = false;
+  var _hoursApart = 4;
+  var _labelMax = false;
+  var _maxPerDay = 4;
+
   @override
   void dispose() {
     _name.dispose();
@@ -99,42 +105,44 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
                 hintText: l10n.strengthHint,
               ),
             ),
-            const SizedBox(height: 16),
-            Text(l10n.timesLabel, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final t in _times)
-                  InputChip(
-                    key: Key('time-$t'),
-                    label: Text(formatLocalTime(context, t)),
-                    deleteButtonTooltipMessage: l10n.removeTime(
-                      formatLocalTime(context, t),
+            if (_pattern != SchedulePattern.asNeeded) ...[
+              const SizedBox(height: 16),
+              Text(l10n.timesLabel, style: theme.textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final t in _times)
+                    InputChip(
+                      key: Key('time-$t'),
+                      label: Text(formatLocalTime(context, t)),
+                      deleteButtonTooltipMessage: l10n.removeTime(
+                        formatLocalTime(context, t),
+                      ),
+                      onDeleted: () => setState(() => _times.remove(t)),
                     ),
-                    onDeleted: () => setState(() => _times.remove(t)),
+                ],
+              ),
+              if (_timesError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _timesError!,
+                    style: TextStyle(color: theme.colorScheme.error),
                   ),
-              ],
-            ),
-            if (_timesError != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  _timesError!,
-                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  key: const Key('addTimeButton'),
+                  onPressed: _addTime,
+                  icon: const Icon(Icons.schedule),
+                  label: Text(l10n.addTime),
                 ),
               ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: OutlinedButton.icon(
-                key: const Key('addTimeButton'),
-                onPressed: _addTime,
-                icon: const Icon(Icons.schedule),
-                label: Text(l10n.addTime),
-              ),
-            ),
+            ],
             if (widget.editing == null) ..._repeatAndPriority(context, l10n),
             const SizedBox(height: 24),
           ],
@@ -172,6 +180,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
             (SchedulePattern.dailyTimes, l10n.repeatDaily),
             (SchedulePattern.weekly, l10n.repeatWeekdays),
             (SchedulePattern.everyNDays, l10n.repeatEveryFewDays),
+            (SchedulePattern.asNeeded, l10n.repeatAsNeeded),
           ])
             ChoiceChip(
               key: Key('repeat-${pattern.name}'),
@@ -229,6 +238,52 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
           ],
         ),
       ],
+      if (_pattern == SchedulePattern.asNeeded) ...[
+        const SizedBox(height: 8),
+        Text(l10n.whenNeededNoReminders, style: theme.textTheme.bodyLarge),
+        CheckboxListTile(
+          key: const Key('labelHours'),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text(l10n.asNeededHoursToggle),
+          value: _labelHours,
+          onChanged: (v) => setState(() => _labelHours = v ?? false),
+        ),
+        if (_labelHours)
+          _Stepper(
+            valueKey: const Key('hoursApart'),
+            text: l10n.asNeededHoursApart(_hoursApart),
+            lessTooltip: l10n.fewerHours,
+            moreTooltip: l10n.moreHours,
+            onLess: _hoursApart > 1
+                ? () => setState(() => _hoursApart--)
+                : null,
+            onMore: _hoursApart < 24
+                ? () => setState(() => _hoursApart++)
+                : null,
+            lessKey: const Key('fewerHours'),
+            moreKey: const Key('moreHours'),
+          ),
+        CheckboxListTile(
+          key: const Key('labelMax'),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text(l10n.asNeededMaxToggle),
+          value: _labelMax,
+          onChanged: (v) => setState(() => _labelMax = v ?? false),
+        ),
+        if (_labelMax)
+          _Stepper(
+            valueKey: const Key('maxPerDay'),
+            text: l10n.asNeededMaxPerDay(_maxPerDay),
+            lessTooltip: l10n.fewerDoses,
+            moreTooltip: l10n.moreDoses,
+            onLess: _maxPerDay > 1 ? () => setState(() => _maxPerDay--) : null,
+            onMore: _maxPerDay < 12 ? () => setState(() => _maxPerDay++) : null,
+            lessKey: const Key('fewerDoses'),
+            moreKey: const Key('moreDoses'),
+          ),
+      ],
       if (_daysError != null)
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -237,34 +292,40 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
             style: TextStyle(color: theme.colorScheme.error),
           ),
         ),
-      const SizedBox(height: 24),
-      Text(l10n.priorityLabel, style: theme.textTheme.titleMedium),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final (priority, label) in [
-            (Priority.normal, l10n.priorityNormal),
-            (Priority.important, l10n.priorityImportant),
-            (Priority.high, l10n.priorityHigh),
-          ])
-            ChoiceChip(
-              key: Key('priority-${priority.name}'),
-              label: Text(label),
-              selected: _priority == priority,
-              onSelected: (_) => setState(() => _priority = priority),
-            ),
-        ],
-      ),
-      const SizedBox(height: 4),
-      Text(l10n.priorityHint, style: theme.textTheme.bodyMedium),
+      if (_pattern != SchedulePattern.asNeeded) ...[
+        const SizedBox(height: 24),
+        Text(l10n.priorityLabel, style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (priority, label) in [
+              (Priority.normal, l10n.priorityNormal),
+              (Priority.important, l10n.priorityImportant),
+              (Priority.high, l10n.priorityHigh),
+            ])
+              ChoiceChip(
+                key: Key('priority-${priority.name}'),
+                label: Text(label),
+                selected: _priority == priority,
+                onSelected: (_) => setState(() => _priority = priority),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(l10n.priorityHint, style: theme.textTheme.bodyMedium),
+      ],
     ];
   }
 
   Repeat get _repeat => switch (_pattern) {
     SchedulePattern.weekly => Repeat.weekdays({..._weekdays}),
     SchedulePattern.everyNDays => Repeat.everyNDays(_everyN),
+    SchedulePattern.asNeeded => Repeat.asNeeded(
+      minHoursApart: _labelHours ? _hoursApart : null,
+      maxPerDay: _labelMax ? _maxPerDay : null,
+    ),
     _ => const Repeat.daily(),
   };
 
@@ -295,15 +356,17 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
     final validName = _form.currentState!.validate();
-    if (_times.isEmpty) setState(() => _timesError = l10n.needOneTime);
+    final asNeeded = _pattern == SchedulePattern.asNeeded;
+    final noTimes = !asNeeded && _times.isEmpty;
+    if (noTimes) setState(() => _timesError = l10n.needOneTime);
     final noDays = _pattern == SchedulePattern.weekly && _weekdays.isEmpty;
     if (noDays) setState(() => _daysError = l10n.needOneDay);
-    if (!validName || _times.isEmpty || noDays) return;
+    if (!validName || noTimes || noDays) return;
     setState(() => _saving = true);
     final item = NewItem(
       displayName: _name.text,
       strengthText: _strength.text,
-      times: List.of(_times),
+      times: asNeeded ? const [] : List.of(_times),
       repeat: _repeat,
       priority: _priority,
     );
@@ -349,3 +412,55 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
 /// Short weekday name in [locale]; ISO weekday, Monday = 1.
 String weekdayName(String locale, int isoWeekday) =>
     DateFormat.E(locale).format(DateTime(2024, 1, isoWeekday));
+
+/// "[−] At least 4 hours apart [+]".
+class _Stepper extends StatelessWidget {
+  const _Stepper({
+    required this.valueKey,
+    required this.text,
+    required this.lessTooltip,
+    required this.moreTooltip,
+    required this.onLess,
+    required this.onMore,
+    required this.lessKey,
+    required this.moreKey,
+  });
+  final Key valueKey;
+  final Key lessKey;
+  final Key moreKey;
+  final String text;
+  final String lessTooltip;
+  final String moreTooltip;
+  final VoidCallback? onLess;
+  final VoidCallback? onMore;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(start: 8, bottom: 8),
+    child: Row(
+      children: [
+        IconButton.outlined(
+          key: lessKey,
+          tooltip: lessTooltip,
+          onPressed: onLess,
+          icon: const Icon(Icons.remove),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            text,
+            key: valueKey,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        const SizedBox(width: 12),
+        IconButton.outlined(
+          key: moreKey,
+          tooltip: moreTooltip,
+          onPressed: onMore,
+          icon: const Icon(Icons.add),
+        ),
+      ],
+    ),
+  );
+}

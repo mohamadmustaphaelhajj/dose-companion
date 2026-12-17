@@ -53,6 +53,12 @@ final todayProvider = FutureProvider<List<TodayEntry>>((ref) {
   return ref.watch(todayServiceProvider).entries(ref.watch(clockProvider)());
 });
 
+/// As-needed medications for Today. Invalidated with [todayProvider].
+final whenNeededProvider = FutureProvider<List<WhenNeededEntry>>(
+  (ref) =>
+      ref.watch(todayServiceProvider).whenNeeded(ref.watch(clockProvider)()),
+);
+
 /// Local notifications. Tests override this with a fake.
 final notificationGatewayProvider = Provider<NotificationGateway>(
   (ref) => LocalNotificationsGateway(),
@@ -91,6 +97,7 @@ Future<void> handleReminderAction(
 /// background (the UI never waits on the network, spec 5.3).
 Future<void> afterChange(WidgetRef ref, AppLocalizations l10n) async {
   ref.invalidate(todayProvider);
+  ref.invalidate(whenNeededProvider);
   ref.invalidate(historyProvider);
   ref.invalidate(medicationsProvider);
   await ref.read(remindersRefresherProvider)(l10n);
@@ -129,6 +136,8 @@ Future<SyncResult> syncNow(WidgetRef ref, AppLocalizations l10n) async {
       .sync(ref.read(clockProvider)(), health: health);
   if (result.merged > 0 || result.itemsChanged) {
     ref.invalidate(todayProvider);
+    ref.invalidate(whenNeededProvider);
+    ref.invalidate(medicationsProvider);
     ref.invalidate(historyProvider);
     await ref.read(remindersRefresherProvider)(l10n);
   }

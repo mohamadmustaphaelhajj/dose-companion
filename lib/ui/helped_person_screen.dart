@@ -100,6 +100,23 @@ class HelpedPersonScreen extends ConsumerWidget {
               if (person.doses.isEmpty)
                 Text(l10n.helpedEmpty, style: theme.textTheme.titleMedium),
               for (final d in person.doses) _DoseRow(person: person, dose: d),
+              if (person.whenNeeded.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(l10n.whenNeededTitle, style: theme.textTheme.titleLarge),
+                for (final w in person.whenNeeded)
+                  ListTile(
+                    key: Key('helpedWhenNeeded-${w.name}'),
+                    minTileHeight: 56,
+                    title: Text(w.name, style: theme.textTheme.titleMedium),
+                    subtitle: Text(
+                      w.takes.isEmpty
+                          ? l10n.whenNeededNotToday
+                          : w.takes
+                                .map((t) => formatInstant(context, t))
+                                .join(', '),
+                    ),
+                  ),
+              ],
               if (person.medications.isNotEmpty) ...[
                 const Divider(height: 32),
                 Text(l10n.helpedMedications, style: theme.textTheme.titleLarge),

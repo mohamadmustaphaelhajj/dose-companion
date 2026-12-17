@@ -621,5 +621,110 @@
   "priorityHint": "More important medicines remind more often until you answer.",
   "@priorityHint": {
     "description": "Explains that priority changes reminder cadence only"
+  },
+  "repeatAsNeeded": "Only when needed",
+  "@repeatAsNeeded": {
+    "description": "Repeat choice: as-needed (PRN), no reminders"
+  },
+  "whenNeededNoReminders": "No reminders for this one. Record it when you take it.",
+  "@whenNeededNoReminders": {
+    "description": "Explains as-needed items"
+  },
+  "asNeededHoursToggle": "The label says how many hours apart",
+  "@asNeededHoursToggle": {
+    "description": "Checkbox: label prints a minimum gap"
+  },
+  "asNeededHoursApart": "At least {hours} hours apart",
+  "@asNeededHoursApart": {
+    "description": "Minimum gap from the label",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "asNeededMaxToggle": "The label gives a daily maximum",
+  "@asNeededMaxToggle": {
+    "description": "Checkbox: label prints a daily maximum"
+  },
+  "asNeededMaxPerDay": "At most {count} a day",
+  "@asNeededMaxPerDay": {
+    "description": "Daily maximum from the label",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fewerHours": "Fewer hours",
+  "@fewerHours": {
+    "description": "Tooltip"
+  },
+  "moreHours": "More hours",
+  "@moreHours": {
+    "description": "Tooltip"
+  },
+  "fewerDoses": "Fewer",
+  "@fewerDoses": {
+    "description": "Tooltip"
+  },
+  "moreDoses": "More",
+  "@moreDoses": {
+    "description": "Tooltip"
+  },
+  "whenNeededTitle": "When needed",
+  "@whenNeededTitle": {
+    "description": "Today section for as-needed medications"
+  },
+  "whenNeededTake": "I took one now",
+  "@whenNeededTake": {
+    "description": "Record one as-needed dose"
+  },
+  "whenNeededLast": "Last taken {time}",
+  "@whenNeededLast": {
+    "description": "Last as-needed take",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "whenNeededNever": "Not taken yet",
+  "@whenNeededNever": {
+    "description": "No as-needed take recorded"
+  },
+  "whenNeededToday": "Today: {count}",
+  "@whenNeededToday": {
+    "description": "As-needed takes today",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "whenNeededTooSoon": "You took this at {time}. The label says at least {hours} hours apart.",
+  "@whenNeededTooSoon": {
+    "description": "Warning, never a block",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "whenNeededMax": "You have recorded {count} today, the most the label gives for one day.",
+  "@whenNeededMax": {
+    "description": "Warning, never a block",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "whenNeededNotToday": "Not taken today",
+  "@whenNeededNotToday": {
+    "description": "Caregiver: no as-needed take today"
   }
 }

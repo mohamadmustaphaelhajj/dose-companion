@@ -47,6 +47,54 @@ final class TakeAlreadyRecorded extends TakeCheck {
   final DateTime takenAt;
 }
 
+/// An as-needed (PRN) medication on Today: no reminders, just "I took one"
+/// with the last time taken shown prominently (spec 12).
+final class WhenNeededEntry {
+  const WhenNeededEntry({
+    required this.item,
+    required this.schedule,
+    required this.takesToday,
+    this.lastTakenAt,
+    this.lastTakeId,
+  });
+  final ItemRow item;
+  final Schedule schedule;
+
+  /// Effective takes since local midnight, oldest first.
+  final List<DateTime> takesToday;
+  final DateTime? lastTakenAt;
+
+  /// The latest effective take, which "Undo" reverses.
+  final String? lastTakeId;
+}
+
+/// What "I took one" needs first. Warnings never block (decision 10).
+sealed class WhenNeededCheck {
+  const WhenNeededCheck();
+}
+
+final class WhenNeededOk extends WhenNeededCheck {
+  const WhenNeededOk();
+}
+
+/// Inside the gap printed on the label.
+final class WhenNeededTooSoon extends WhenNeededCheck {
+  const WhenNeededTooSoon(this.lastTakenAt, this.hoursApart);
+  final DateTime lastTakenAt;
+  final int hoursApart;
+}
+
+/// Today's count already reached the label's daily maximum.
+final class WhenNeededDailyMax extends WhenNeededCheck {
+  const WhenNeededDailyMax(this.maxPerDay);
+  final int maxPerDay;
+}
+
+/// Slot key for one as-needed take: unique per take, so the one-take-per-
+/// slot rule never blocks a second dose on the same day.
+String whenNeededSlotKey(String itemId, String eventId) =>
+    '$itemId|prn|$eventId';
+
 /// Builds the Today list and records doses for this phone's patient.
 class TodayService {
   TodayService(this._repo, this._journal);
@@ -340,6 +388,124 @@ class TodayService {
         evidence: evidence,
         undoesEventId: undoesEventId,
         confirmedEarly: confirmedEarly,
+      ),
+      patientId: patient.id,
+    );
+  }
+
+  /// As-needed medications in use, by name, with today's takes.
+  Future<List<WhenNeededEntry>> whenNeeded(DateTime now) async {
+    final rows = await _repo.itemRows();
+    final result = <WhenNeededEntry>[];
+    for (final item in await _repo.plannedItems()) {
+      final schedule = item.versions.last;
+      final row = rows[item.itemId]!;
+      if (schedule.pattern != SchedulePattern.asNeeded ||
+          row.archivedAt != null) {
+        continue;
+      }
+      final takes = _effectiveTakes(await _journal.eventsForItem(item.itemId));
+      final today = Zones.dateOf(now, schedule.timeZone);
+      final midnight = Zones.instantOf(
+        today,
+        const LocalTime(0, 0),
+        schedule.timeZone,
+      );
+      result.add(
+        WhenNeededEntry(
+          item: row,
+          schedule: schedule,
+          takesToday: [
+            for (final t in takes)
+              if (!t.occurredAt.isBefore(midnight)) t.occurredAt,
+          ],
+          lastTakenAt: takes.lastOrNull?.occurredAt,
+          lastTakeId: takes.lastOrNull?.id,
+        ),
+      );
+    }
+    result.sort((a, b) => a.item.displayName.compareTo(b.item.displayName));
+    return result;
+  }
+
+  static List<DoseEvent> _effectiveTakes(List<DoseEvent> events) {
+    final undone = {
+      for (final e in events)
+        if (e.type == DoseEventType.undone) e.undoesEventId,
+    };
+    return [
+      for (final e in events)
+        if (e.recordsTaken && !undone.contains(e.id)) e,
+    ]..sort((a, b) => a.occurredAt.compareTo(b.occurredAt));
+  }
+
+  /// Checks the label's limits, if it printed any. Never suggests a dose.
+  WhenNeededCheck checkWhenNeeded(WhenNeededEntry entry, DateTime now) {
+    final hours = entry.schedule.asNeededMinIntervalHours;
+    final last = entry.lastTakenAt;
+    if (hours != null &&
+        last != null &&
+        now.difference(last) < Duration(minutes: (hours * 60).round())) {
+      return WhenNeededTooSoon(last, hours.round());
+    }
+    final max = entry.schedule.asNeededMaxPerDay;
+    if (max != null && entry.takesToday.length >= max) {
+      return WhenNeededDailyMax(max);
+    }
+    return const WhenNeededOk();
+  }
+
+  /// Records one as-needed take, now.
+  Future<void> recordWhenNeeded(WhenNeededEntry entry, DateTime now) {
+    final id = newId();
+    return _recordFor(
+      itemId: entry.item.id,
+      slotKey: whenNeededSlotKey(entry.item.id, id),
+      eventId: id,
+      now: now,
+      type: DoseEventType.taken,
+      evidence: EvidenceLevel.selfReported,
+    );
+  }
+
+  /// Reverses the latest as-needed take.
+  Future<void> undoWhenNeeded(WhenNeededEntry entry, DateTime now) {
+    final takeId = entry.lastTakeId;
+    if (takeId == null) throw StateError('Nothing to undo.');
+    return _recordFor(
+      itemId: entry.item.id,
+      slotKey: whenNeededSlotKey(entry.item.id, takeId),
+      eventId: newId(),
+      now: now,
+      type: DoseEventType.undone,
+      undoesEventId: takeId,
+    );
+  }
+
+  Future<void> _recordFor({
+    required String itemId,
+    required String slotKey,
+    required String eventId,
+    required DateTime now,
+    required DoseEventType type,
+    EvidenceLevel? evidence,
+    String? undoesEventId,
+  }) async {
+    final patient = await _repo.patient();
+    if (patient == null) throw StateError('No patient on this phone.');
+    final utc = now.toUtc();
+    await _journal.recordLocal(
+      DoseEvent(
+        id: eventId,
+        slotKey: slotKey,
+        itemId: itemId,
+        type: type,
+        occurredAt: utc,
+        recordedAt: utc,
+        deviceId: await _repo.deviceId(),
+        createdBy: patient.id,
+        evidence: evidence,
+        undoesEventId: undoesEventId,
       ),
       patientId: patient.id,
     );

@@ -334,3 +334,7 @@ Finder formScrollable() => find
       matching: find.byType(Scrollable),
     )
     .first;
+
+/// How the app shows an instant in English on this machine's time zone.
+String shownTime(DateTime utc) => const DefaultMaterialLocalizations()
+    .formatTimeOfDay(TimeOfDay.fromDateTime(utc.toLocal()));

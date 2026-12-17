@@ -136,6 +136,11 @@ class _TodayList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final whenNeeded = ref.watch(whenNeededProvider).value ?? const [];
+    // Weekly or every-few-days medications can leave a day empty: say so
+    // instead of "No medications yet".
+    final hasMedications =
+        (ref.watch(medicationsProvider).value ?? const []).isNotEmpty;
     return ListView(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 96),
       children: [
@@ -144,13 +149,29 @@ class _TodayList extends ConsumerWidget {
         if (entries.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 32),
-            child: Text(
-              l10n.todayEmpty,
-              key: const Key('todayEmpty'),
-              style: theme.textTheme.titleMedium,
-            ),
+            child: hasMedications
+                ? Text(
+                    l10n.todayNothingToday,
+                    key: const Key('todayNothing'),
+                    style: theme.textTheme.titleMedium,
+                  )
+                : Text(
+                    l10n.todayEmpty,
+                    key: const Key('todayEmpty'),
+                    style: theme.textTheme.titleMedium,
+                  ),
           ),
         for (final entry in entries) _DoseCard(entry: entry),
+        if (whenNeeded.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 16, bottom: 4),
+            child: Text(
+              l10n.whenNeededTitle,
+              style: theme.textTheme.titleLarge,
+            ),
+          ),
+          for (final e in whenNeeded) _WhenNeededCard(entry: e),
+        ],
         const SizedBox(height: 24),
         Text(l10n.notMedicalAdvice, style: theme.textTheme.bodySmall),
       ],
@@ -449,5 +470,105 @@ class _BatteryCard extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+/// An as-needed medication: last time taken, prominently (spec 12), and
+/// "I took one now". The label's limits only warn, never block, and the
+/// app never suggests taking one.
+class _WhenNeededCard extends ConsumerWidget {
+  const _WhenNeededCard({required this.entry});
+  final WhenNeededEntry entry;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final last = entry.lastTakenAt;
+    final id = entry.item.id;
+    return Card(
+      key: Key('whenNeeded-$id'),
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(entry.item.displayName, style: theme.textTheme.headlineSmall),
+            if (entry.item.strengthText != null)
+              Text(entry.item.strengthText!, style: theme.textTheme.bodyLarge),
+            const SizedBox(height: 8),
+            Text(
+              last == null
+                  ? l10n.whenNeededNever
+                  : l10n.whenNeededLast(_when(context, last)),
+              key: Key('whenNeededLast-$id'),
+              style: theme.textTheme.titleMedium,
+            ),
+            if (entry.takesToday.isNotEmpty)
+              Text(
+                l10n.whenNeededToday(entry.takesToday.length),
+                style: theme.textTheme.bodyLarge,
+              ),
+            const SizedBox(height: 12),
+            FilledButton(
+              key: Key('whenNeededTake-$id'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+              ),
+              onPressed: () => _take(context, ref),
+              child: Text(l10n.whenNeededTake),
+            ),
+            if (entry.takesToday.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              OutlinedButton(
+                key: Key('whenNeededUndo-$id'),
+                onPressed: () => _undo(context, ref),
+                child: Text(l10n.undoButton),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Today's time alone; an older take also shows its date.
+  String _when(BuildContext context, DateTime t) {
+    final time = formatInstant(context, t);
+    if (entry.takesToday.isNotEmpty) return time;
+    return '${MaterialLocalizations.of(context).formatShortDate(t.toLocal())} '
+        '$time';
+  }
+
+  Future<void> _take(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final service = ref.read(todayServiceProvider);
+    final now = ref.read(clockProvider)();
+    final warning = switch (service.checkWhenNeeded(entry, now)) {
+      WhenNeededOk() => null,
+      WhenNeededTooSoon(:final lastTakenAt, :final hoursApart) =>
+        l10n.whenNeededTooSoon(formatInstant(context, lastTakenAt), hoursApart),
+      WhenNeededDailyMax(:final maxPerDay) => l10n.whenNeededMax(maxPerDay),
+    };
+    if (warning != null) {
+      final ok = await _DoseCard._confirm(
+        context,
+        title: l10n.recentTitle,
+        body: warning,
+        yes: l10n.recordAnyway,
+      );
+      if (!ok) return;
+    }
+    await service.recordWhenNeeded(entry, now);
+    await afterChange(ref, l10n);
+  }
+
+  Future<void> _undo(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    await ref
+        .read(todayServiceProvider)
+        .undoWhenNeeded(entry, ref.read(clockProvider)());
+    await afterChange(ref, l10n);
   }
 }

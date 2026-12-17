@@ -281,4 +281,81 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Mon, Wed'), findsOneWidget);
   });
+
+  testWidgets('an as-needed medication: no reminders, last taken, undo', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const Key('addMedication')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('nameField')), 'Fictiprn');
+    Future<void> tapKey(String key) async {
+      await tester.scrollUntilVisible(
+        find.byKey(Key(key)),
+        200,
+        scrollable: formScrollable(),
+      );
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    await tapKey('repeat-asNeeded');
+    expect(find.byKey(const Key('addTimeButton')), findsNothing);
+    expect(find.byKey(const Key('priority-high')), findsNothing);
+    await tapKey('labelHours');
+    expect(find.text('At least 4 hours apart'), findsOneWidget);
+    await tapKey('saveButton');
+
+    expect(find.byKey(const Key('todayNothing')), findsOneWidget);
+    expect(find.text('When needed'), findsOneWidget);
+    expect(find.text('Not taken yet'), findsOneWidget);
+    expect(notifications.scheduled, isEmpty);
+
+    final take = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('whenNeededTake-'),
+    );
+    await tester.tap(take);
+    await tester.pumpAndSettle();
+    final first = shownTime(DateTime.utc(2026, 12, 16, 11));
+    expect(find.text('Last taken $first'), findsOneWidget);
+    expect(find.text('Today: 1'), findsOneWidget);
+
+    // An hour later: the label's 4-hour gap warns; cancel records nothing.
+    clock.now = DateTime.utc(2026, 12, 16, 12);
+    await tester.tap(take);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'You took this at $first. The label says at least 4 hours apart.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('dialogCancel')));
+    await tester.pumpAndSettle();
+    expect(find.text('Today: 1'), findsOneWidget);
+
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('whenNeededUndo-'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Not taken yet'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('medicationsButton')));
+    await tester.pumpAndSettle();
+    expect(find.text('Only when needed'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('changeTimes-'),
+      ),
+      findsNothing,
+    );
+  });
 }
