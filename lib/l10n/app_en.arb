@@ -1005,39 +1005,11 @@
   },
   "markTitle": "Mark the label",
   "@markTitle": {
-    "description": "Tap-to-mark screen: markTitle"
-  },
-  "markHelp": "Tap the line with the medication name, then the line with the strength.",
-  "@markHelp": {
-    "description": "Tap-to-mark screen: markHelp"
-  },
-  "markHelpWords": "Tap the lines with the words that are only on this bottle, such as the brand and the product name.",
-  "@markHelpWords": {
-    "description": "Tap-to-mark screen: markHelpWords"
-  },
-  "markAsName": "This is the name",
-  "@markAsName": {
-    "description": "Tap-to-mark screen: markAsName"
-  },
-  "markAsStrength": "This is the strength",
-  "@markAsStrength": {
-    "description": "Tap-to-mark screen: markAsStrength"
-  },
-  "markClear": "Not this line",
-  "@markClear": {
-    "description": "Tap-to-mark screen: markClear"
-  },
-  "markDone": "Use what I marked",
-  "@markDone": {
-    "description": "Tap-to-mark screen: markDone"
+    "description": "Highlight-to-read flow: markTitle"
   },
   "markOnPhoto": "Mark it on a photo",
   "@markOnPhoto": {
     "description": "Tap-to-mark screen: markOnPhoto"
-  },
-  "markNothing": "The phone found no text on that photo. Try again closer, in good light.",
-  "@markNothing": {
-    "description": "Tap-to-mark screen: markNothing"
   },
   "scanSideNoChange": "That side didn’t add anything new. Try the side with the name and strength, or use “Mark it on a photo”.",
   "@scanSideNoChange": {
@@ -1058,5 +1030,69 @@
   "scanMissingStrength": "The strength wasn’t found. Type it, or use “Mark it on a photo”.",
   "@scanMissingStrength": {
     "description": "Scan review: scanMissingStrength"
+  },
+  "markStepOf": "Step {step} of {total}",
+  "@markStepOf": {
+    "description": "Highlight-to-read flow: markStepOf",
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "markNamePhoto": "Take a photo where the medication name is clear.",
+  "@markNamePhoto": {
+    "description": "Highlight-to-read flow: markNamePhoto"
+  },
+  "markStrengthPhoto": "Take a photo where the strength (such as 2.5 mg) is clear. It can be another side of the bottle.",
+  "@markStrengthPhoto": {
+    "description": "Highlight-to-read flow: markStrengthPhoto"
+  },
+  "markWordsPhoto": "Take a photo where the brand or product name is clear.",
+  "@markWordsPhoto": {
+    "description": "Highlight-to-read flow: markWordsPhoto"
+  },
+  "markTakePhoto": "Take photo",
+  "@markTakePhoto": {
+    "description": "Highlight-to-read flow: markTakePhoto"
+  },
+  "markDragName": "Drag your finger over the name to highlight it.",
+  "@markDragName": {
+    "description": "Highlight-to-read flow: markDragName"
+  },
+  "markDragStrength": "Drag your finger over the strength to highlight it.",
+  "@markDragStrength": {
+    "description": "Highlight-to-read flow: markDragStrength"
+  },
+  "markDragWords": "Drag your finger over the brand or product name to highlight it.",
+  "@markDragWords": {
+    "description": "Highlight-to-read flow: markDragWords"
+  },
+  "markReading": "Reading that area…",
+  "@markReading": {
+    "description": "Highlight-to-read flow: markReading"
+  },
+  "markNothingThere": "Nothing could be read there. Highlight again a little wider, or retake the photo.",
+  "@markNothingThere": {
+    "description": "Highlight-to-read flow: markNothingThere"
+  },
+  "markPhoneRead": "The phone read (fix it if needed)",
+  "@markPhoneRead": {
+    "description": "Highlight-to-read flow: markPhoneRead"
+  },
+  "markConfirm": "Confirm",
+  "@markConfirm": {
+    "description": "Highlight-to-read flow: markConfirm"
+  },
+  "markRedo": "Highlight again",
+  "@markRedo": {
+    "description": "Highlight-to-read flow: markRedo"
+  },
+  "markRetake": "Retake photo",
+  "@markRetake": {
+    "description": "Highlight-to-read flow: markRetake"
   }
 }

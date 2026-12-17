@@ -7,239 +7,288 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../scan/label_scanner.dart';
 
-/// What the person marked on the photo.
-final class MarkResult {
-  const MarkResult({this.name, this.strength, this.words = const []});
+/// What the person highlights in one step of "Mark it on a photo".
+enum MarkStep { name, strength, words }
 
-  /// The name as the phone read it, and the strength (normalized when it
-  /// can be).
-  final String? name;
-  final String? strength;
-
-  /// Vitamins: the words of the lines tapped.
-  final List<String> words;
+/// How a highlight step ended.
+sealed class AreaOutcome {
+  const AreaOutcome();
 }
 
-enum _Mark { name, strength }
+/// The person confirmed [text]; [read] is what the phone read before any
+/// correction.
+final class AreaConfirmed extends AreaOutcome {
+  const AreaConfirmed({required this.read, required this.text});
+  final String read;
+  final String text;
+}
 
-/// The name from a marked line: the parser's reading of it when it finds
-/// one, otherwise the line as read.
-String markedName(String line) => LabelParser.parse(line).name ?? line.trim();
+/// The person wants another photo for this step.
+final class AreaRetake extends AreaOutcome {
+  const AreaRetake();
+}
 
-/// The strength from a marked line, normalized such as `2.5 mg`; the line
-/// as read when no single strength is found.
-String markedStrength(String line) =>
-    LabelParser.parse(line).strength ?? line.trim();
+/// The name from a confirmed highlight, as typed or read.
+String markedName(String text) => text.replaceAll(RegExp(r'\s+'), ' ').trim();
 
-/// The photo with a box on each line of text the phone read. The person
-/// taps a line and says it is the name or the strength (prescriptions), or
-/// taps the lines whose words identify the bottle (vitamins). The photo is
-/// only in memory and deleted when this closes (spec 9.1 step 8).
-class MarkPhotoScreen extends StatefulWidget {
-  const MarkPhotoScreen({
+/// The strength from a confirmed highlight, normalized such as `2.5 mg`;
+/// the text as confirmed when no single strength is found.
+String markedStrength(String text) =>
+    LabelParser.parse(text).strength ?? markedName(text);
+
+/// The words from a vitamin's confirmed highlight.
+List<String> markedWords(String text) => LabelMatcher.tokenCandidates(text);
+
+/// The photo for one step. The person drags a finger over the name (or
+/// strength, or a vitamin's brand); only that area is read, enlarged; they
+/// correct it if needed and confirm. Nothing is highlighted for them. The
+/// photo is only in memory and deleted when this closes (spec 9.1 step 8).
+class HighlightScreen extends StatefulWidget {
+  const HighlightScreen({
     super.key,
     required this.photo,
-    required this.vitamin,
+    required this.step,
+    required this.scanner,
+    required this.title,
   });
 
-  final MarkablePhoto photo;
-  final bool vitamin;
+  final LabelPhoto photo;
+  final MarkStep step;
+  final LabelScanner scanner;
+
+  /// Such as "Step 1 of 2".
+  final String title;
 
   @override
-  State<MarkPhotoScreen> createState() => _MarkPhotoScreenState();
+  State<HighlightScreen> createState() => _HighlightScreenState();
 }
 
-class _MarkPhotoScreenState extends State<MarkPhotoScreen> {
-  final _marks = <int, _Mark>{};
-  final _picked = <int>{};
+class _HighlightScreenState extends State<HighlightScreen> {
+  Offset? _start;
+  Rect? _area;
+  var _reading = false;
+  String? _read;
+  final _text = TextEditingController();
+
+  /// Areas smaller than this (photo pixels) are taken as a stray touch.
+  static const _minSide = 12.0;
 
   @override
   void dispose() {
+    _text.dispose();
     unawaited(widget.photo.dispose());
     super.dispose();
   }
 
-  List<MarkLine> get _lines => widget.photo.lines;
+  Size get _size => widget.photo.size;
 
-  Future<void> _tap(int i) async {
-    if (widget.vitamin) {
-      setState(() {
-        if (!_picked.remove(i)) _picked.add(i);
-      });
+  Offset _toPhoto(Offset local, double scale) => Offset(
+    (local.dx / scale).clamp(0, _size.width),
+    (local.dy / scale).clamp(0, _size.height),
+  );
+
+  Future<void> _readArea() async {
+    final area = _area;
+    if (area == null) return;
+    if (area.width < _minSide || area.height < _minSide) {
+      setState(() => _area = null);
       return;
     }
-    final l10n = AppLocalizations.of(context);
-    final mark = await showModalBottomSheet<_Mark?>(
-      context: context,
-      builder: (c) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: Text(
-                _lines[i].text,
-                style: Theme.of(c).textTheme.titleMedium,
-              ),
-            ),
-            ListTile(
-              key: const Key('markName'),
-              leading: const Icon(Icons.label_outline),
-              title: Text(l10n.markAsName),
-              onTap: () => Navigator.of(c).pop(_Mark.name),
-            ),
-            ListTile(
-              key: const Key('markStrength'),
-              leading: const Icon(Icons.straighten),
-              title: Text(l10n.markAsStrength),
-              onTap: () => Navigator.of(c).pop(_Mark.strength),
-            ),
-            if (_marks.containsKey(i))
-              ListTile(
-                key: const Key('markClear'),
-                leading: const Icon(Icons.close),
-                title: Text(l10n.markClear),
-                onTap: () => Navigator.of(c).pop(null),
-              ),
-          ],
-        ),
-      ),
-    );
+    setState(() {
+      _reading = true;
+      _read = null;
+    });
+    String read;
+    try {
+      read = await widget.scanner.readArea(widget.photo, area);
+    } on LabelReadException {
+      read = '';
+    }
     if (!mounted) return;
     setState(() {
-      if (mark == null) {
-        _marks.remove(i);
-        return;
-      }
-      // One line per field.
-      _marks.removeWhere((_, m) => m == mark);
-      _marks[i] = mark;
+      _reading = false;
+      _read = read.trim();
+      _text.text = switch (widget.step) {
+        MarkStep.name || MarkStep.words => markedName(read),
+        MarkStep.strength => markedStrength(read),
+      };
     });
   }
 
-  String? _line(_Mark mark) {
-    for (final MapEntry(:key, :value) in _marks.entries) {
-      if (value == mark) return _lines[key].text;
-    }
-    return null;
-  }
-
-  MarkResult _result() {
-    if (widget.vitamin) {
-      final picked = _picked.toList()..sort();
-      return MarkResult(
-        words: [
-          for (final i in picked)
-            ...LabelMatcher.tokenCandidates(_lines[i].text),
-        ],
-      );
-    }
-    final name = _line(_Mark.name);
-    final strength = _line(_Mark.strength);
-    return MarkResult(
-      name: name == null ? null : markedName(name),
-      strength: strength == null ? null : markedStrength(strength),
-    );
-  }
-
-  Color? _color(int i, ColorScheme colors) => widget.vitamin
-      ? (_picked.contains(i) ? colors.tertiary : null)
-      : switch (_marks[i]) {
-          _Mark.name => colors.primary,
-          _Mark.strength => colors.secondary,
-          null => null,
-        };
+  void _redo() => setState(() {
+    _area = null;
+    _read = null;
+    _text.clear();
+  });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
-    final result = _result();
-    final ready = widget.vitamin
-        ? result.words.isNotEmpty
-        : result.name != null || result.strength != null;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final prompt = switch (widget.step) {
+      MarkStep.name => l10n.markDragName,
+      MarkStep.strength => l10n.markDragStrength,
+      MarkStep.words => l10n.markDragWords,
+    };
+    final read = _read;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.markTitle)),
-      // Not lazy: the lines under the photo must all exist to be tapped.
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+      appBar: AppBar(title: Text(widget.title)),
+      body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              widget.vitamin ? l10n.markHelpWords : l10n.markHelp,
-              style: Theme.of(context).textTheme.titleMedium,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Text(prompt, style: theme.textTheme.titleMedium),
             ),
-            const SizedBox(height: 12),
-            AspectRatio(
-              aspectRatio: widget.photo.size.width / widget.photo.size.height,
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  final scale = box.maxWidth / widget.photo.size.width;
-                  return Stack(
-                    children: [
-                      Positioned.fill(
-                        child: Image.file(
-                          File(widget.photo.path),
-                          fit: BoxFit.fill,
-                          errorBuilder: (_, _, _) =>
-                              ColoredBox(color: colors.surfaceContainerHighest),
-                        ),
-                      ),
-                      for (final (i, line) in _lines.indexed)
-                        Positioned(
-                          left: line.box.left * scale,
-                          top: line.box.top * scale,
-                          width: line.box.width * scale,
-                          height: line.box.height * scale,
-                          child: GestureDetector(
-                            key: Key('box-$i'),
-                            onTap: () => _tap(i),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: (_color(i, colors) ?? Colors.white)
-                                    .withValues(alpha: 0.25),
-                                border: Border.all(
-                                  color: _color(i, colors) ?? Colors.white,
-                                  width: 2,
+            // The photo does not scroll, so a drag always highlights.
+            Expanded(
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: _size.width / _size.height,
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final scale = box.maxWidth / _size.width;
+                      final area = _area;
+                      return GestureDetector(
+                        key: const Key('highlightArea'),
+                        behavior: HitTestBehavior.opaque,
+                        onPanStart: _reading
+                            ? null
+                            : (d) => setState(() {
+                                _start = _toPhoto(d.localPosition, scale);
+                                _area = null;
+                                _read = null;
+                              }),
+                        onPanUpdate: _reading
+                            ? null
+                            : (d) {
+                                final start = _start;
+                                if (start == null) return;
+                                setState(
+                                  () => _area = Rect.fromPoints(
+                                    start,
+                                    _toPhoto(d.localPosition, scale),
+                                  ),
+                                );
+                              },
+                        onPanEnd: _reading ? null : (_) => _readArea(),
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: Image.file(
+                                File(widget.photo.path),
+                                fit: BoxFit.fill,
+                                errorBuilder: (_, _, _) => ColoredBox(
+                                  color: colors.surfaceContainerHighest,
                                 ),
                               ),
                             ),
-                          ),
+                            if (area != null)
+                              Positioned(
+                                left: area.left * scale,
+                                top: area.top * scale,
+                                width: area.width * scale,
+                                height: area.height * scale,
+                                child: IgnorePointer(
+                                  child: DecoratedBox(
+                                    key: const Key('highlightBox'),
+                                    decoration: BoxDecoration(
+                                      color: Colors.yellow.withValues(
+                                        alpha: 0.3,
+                                      ),
+                                      border: Border.all(
+                                        color: Colors.yellow.shade700,
+                                        width: 3,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                    ],
-                  );
-                },
+                      );
+                    },
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 12),
-            // The same lines as a list, in case a box is hard to tap.
-            for (final (i, line) in _lines.indexed)
-              ListTile(
-                key: Key('line-$i'),
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  Icons.circle,
-                  size: 16,
-                  color: _color(i, colors) ?? colors.outlineVariant,
-                ),
-                title: Text(line.text),
-                subtitle: switch (_marks[i]) {
-                  _Mark.name => Text(l10n.markAsName),
-                  _Mark.strength => Text(l10n.markAsStrength),
-                  null => null,
-                },
-                onTap: () => _tap(i),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_reading)
+                    Row(
+                      key: const Key('areaReading'),
+                      children: [
+                        const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(l10n.markReading),
+                      ],
+                    )
+                  else if (read != null && read.isEmpty)
+                    Text(
+                      l10n.markNothingThere,
+                      key: const Key('areaNothing'),
+                      style: theme.textTheme.bodyLarge,
+                    )
+                  else if (read != null)
+                    TextField(
+                      key: const Key('areaText'),
+                      controller: _text,
+                      decoration: InputDecoration(
+                        labelText: l10n.markPhoneRead,
+                        border: const OutlineInputBorder(),
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  const SizedBox(height: 12),
+                  if (read != null && read.isNotEmpty)
+                    FilledButton(
+                      key: const Key('areaConfirm'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(56),
+                      ),
+                      onPressed: _text.text.trim().isEmpty
+                          ? null
+                          : () => Navigator.of(
+                              context,
+                            ).pop(AreaConfirmed(read: read, text: _text.text)),
+                      child: Text(l10n.markConfirm),
+                    ),
+                  Row(
+                    children: [
+                      if (_area != null && !_reading)
+                        Expanded(
+                          child: TextButton.icon(
+                            key: const Key('areaRedo'),
+                            icon: const Icon(Icons.highlight_alt),
+                            label: Text(l10n.markRedo),
+                            onPressed: _redo,
+                          ),
+                        ),
+                      Expanded(
+                        child: TextButton.icon(
+                          key: const Key('areaRetake'),
+                          icon: const Icon(Icons.photo_camera_outlined),
+                          label: Text(l10n.markRetake),
+                          onPressed: _reading
+                              ? null
+                              : () =>
+                                    Navigator.of(context)
+                                        .pop(const AreaRetake()),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            const SizedBox(height: 12),
-            FilledButton(
-              key: const Key('markDone'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(56),
-              ),
-              onPressed: ready
-                  ? () => Navigator.of(context).pop(_result())
-                  : null,
-              child: Text(l10n.markDone),
             ),
           ],
         ),

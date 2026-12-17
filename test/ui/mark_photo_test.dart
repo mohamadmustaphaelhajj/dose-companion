@@ -9,22 +9,40 @@ import 'package:material_ui/material_ui.dart';
 
 import '../helpers.dart';
 
-// Fictional label lines and boxes; the photo path does not exist, so the
-// screen shows its placeholder behind the boxes.
-MarkablePhoto _photo(List<String> lines) => MarkablePhoto(
-  path: '/nonexistent/fictional.jpg',
-  size: const Size(400, 300),
-  lines: [
-    for (final (i, text) in lines.indexed)
-      (text: text, box: Rect.fromLTWH(20, 20.0 + i * 60, 300, 40)),
-  ],
-);
+// The photo path does not exist, so the screen shows its placeholder; what
+// each highlighted area "reads" is fictional text fed to the fake scanner.
+LabelPhoto _photo() =>
+    LabelPhoto(path: '/nonexistent/fictional.jpg', size: const Size(400, 300));
 
 void main() {
   late AppDatabase db;
   late FakeLabelScanner scanner;
 
   setUp(() => scanner = FakeLabelScanner());
+
+  group('area helpers', () {
+    test('the area read is a little wider and stays on the photo', () {
+      const photo = Size(400, 300);
+      final read = areaToRead(const Rect.fromLTWH(10, 10, 100, 40), photo);
+      expect(read.left, lessThan(10));
+      expect(read.width, greaterThan(100));
+      expect(read.left, greaterThanOrEqualTo(0));
+      final edge = areaToRead(const Rect.fromLTWH(350, 280, 50, 20), photo);
+      expect(edge.right, 400);
+      expect(edge.bottom, 300);
+    });
+
+    test('small areas are enlarged, up to 4 times, never shrunk', () {
+      expect(areaScale(const Size(200, 40)), 4);
+      expect(areaScale(const Size(800, 100)), 2);
+      expect(areaScale(const Size(2000, 300)), 1);
+    });
+
+    test('a confirmed strength is normalized', () {
+      expect(markedStrength('2.5MG'), '2.5 mg');
+      expect(markedName('  Fictlonol \n tabs '), 'Fictlonol tabs');
+    });
+  });
 
   Future<void> openAdd(WidgetTester tester) async {
     tester.platformDispatcher.localesTestValue = const [Locale('en')];
@@ -52,17 +70,13 @@ void main() {
   Future<void> tapKey(WidgetTester tester, String key) async {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    final target = find.byKey(Key(key));
-    await tester.ensureVisible(target);
+    await tester.ensureVisible(find.byKey(Key(key)));
     await tester.pumpAndSettle();
-    await tester.tap(target);
+    await tester.tap(find.byKey(Key(key)));
     await tester.pumpAndSettle();
   }
 
-  Future<void> openMark(WidgetTester tester) async {
-    if (find.byKey(const Key('nameField')).evaluate().isEmpty) {
-      await openAdd(tester);
-    }
+  Future<void> startMarking(WidgetTester tester) async {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
@@ -72,6 +86,28 @@ void main() {
     );
     await tapKey(tester, 'markOnPhoto');
   }
+
+  Future<void> highlight(
+    WidgetTester tester, {
+    Offset by = const Offset(150, 40),
+  }) async {
+    final photo = find.byKey(const Key('highlightArea'));
+    await tester.dragFrom(tester.getTopLeft(photo) + const Offset(20, 20), by);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> confirm(WidgetTester tester, [String? corrected]) async {
+    if (corrected != null) {
+      await tester.enterText(find.byKey(const Key('areaText')), corrected);
+      await tester.pumpAndSettle();
+    }
+    await tapKey(tester, 'areaConfirm');
+  }
+
+  String areaText(WidgetTester tester) => tester
+      .widget<TextField>(find.byKey(const Key('areaText')))
+      .controller!
+      .text;
 
   String field(WidgetTester tester, String key) => tester
       .widget<TextField>(
@@ -83,100 +119,177 @@ void main() {
       .controller!
       .text;
 
-  test('a marked line gives the name or strength', () {
-    expect(markedStrength('Strength: 2.5MG'), '2.5 mg');
-    expect(markedName('  Fictlonol  '), 'Fictlonol');
-  });
+  testWidgets('name photo, then strength photo, each highlighted and '
+      'confirmed; a corrected name keeps the reading as an alias', (
+    tester,
+  ) async {
+    scanner
+      ..photos.addAll([_photo(), _photo()])
+      ..areaTexts.addAll(['Fictlonol', '2.5MG']);
+    await openAdd(tester);
+    await startMarking(tester);
+    expect(find.text('Step 1 of 2'), findsOneWidget);
+    expect(
+      find.text('Take a photo where the medication name is clear.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('markSkip')), findsNothing);
+    await tapKey(tester, 'markTakePhoto');
+    expect(find.byType(HighlightScreen), findsOneWidget);
+    // Nothing is highlighted until the person drags.
+    expect(find.byKey(const Key('highlightBox')), findsNothing);
+    expect(find.byKey(const Key('areaConfirm')), findsNothing);
 
-  testWidgets('marking the name and strength fills them, and a corrected '
-      'name keeps the reading as an alias', (tester) async {
-    scanner.markable = _photo([
-      'FICTIONAL PHARMACY',
-      'Fictlonol',
-      '2.5 mg',
-      'Take 1 tablet twice daily',
-    ]);
-    await openMark(tester);
-    expect(find.byType(MarkPhotoScreen), findsOneWidget);
-    final done = find.byKey(const Key('markDone'));
-    expect(tester.widget<FilledButton>(done).onPressed, isNull);
+    await highlight(tester);
+    expect(find.byKey(const Key('highlightBox')), findsOneWidget);
+    expect(scanner.areasRead, hasLength(1));
+    final area = scanner.areasRead.single;
+    expect(area.width, greaterThan(12));
+    expect(area.right, lessThanOrEqualTo(400));
+    expect(areaText(tester), 'Fictlonol');
+    await confirm(tester, 'Fictionol');
 
-    await tapKey(tester, 'box-1');
-    await tapKey(tester, 'markName');
-    await tapKey(tester, 'line-2');
-    await tapKey(tester, 'markStrength');
-    await tapKey(tester, 'markDone');
+    expect(find.text('Step 2 of 2'), findsOneWidget);
+    await tapKey(tester, 'markTakePhoto');
+    await highlight(tester);
+    expect(areaText(tester), '2.5 mg');
+    await confirm(tester);
 
-    expect(find.byType(MarkPhotoScreen), findsNothing);
-    expect(scanner.markDisposed, 1);
-    expect(field(tester, 'nameField'), 'Fictlonol');
+    expect(find.byType(HighlightScreen), findsNothing);
+    expect(scanner.photosTaken, 2);
+    expect(scanner.photosDeleted, 2);
+    expect(field(tester, 'nameField'), 'Fictionol');
     expect(field(tester, 'strengthField'), '2.5 mg');
+    expect(
+      find.text('From the line you marked. Please check it.'),
+      findsNWidgets(2),
+    );
 
-    await tester.enterText(find.byKey(const Key('nameField')), 'Fictionol');
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('saveButton')),
+      200,
+      scrollable: formScrollable(),
+    );
     await tapKey(tester, 'saveButton');
     final row = (await CareRepository(db).itemRows()).values.single;
     expect(row.displayName, 'Fictionol');
     expect(row.aliases, '["Fictlonol"]');
   });
 
-  testWidgets('one line per field: marking another line as name moves it', (
-    tester,
-  ) async {
-    scanner.markable = _photo(['Fictlonol', 'Fictionol']);
-    await openMark(tester);
-    await tapKey(tester, 'line-0');
-    await tapKey(tester, 'markName');
-    await tapKey(tester, 'line-1');
-    await tapKey(tester, 'markName');
-    await tapKey(tester, 'markDone');
+  testWidgets('the strength step can be skipped', (tester) async {
+    scanner
+      ..photos.add(_photo())
+      ..areaTexts.add('Fictionol');
+    await openAdd(tester);
+    await startMarking(tester);
+    await tapKey(tester, 'markTakePhoto');
+    await highlight(tester);
+    await confirm(tester);
+    await tapKey(tester, 'markSkip');
     expect(field(tester, 'nameField'), 'Fictionol');
+    expect(field(tester, 'strengthField'), '');
+    expect(scanner.photosTaken, 1);
   });
 
-  testWidgets('a vitamin\'s marked lines become tapped words', (tester) async {
-    scanner.markable = _photo(['NATUREX', 'Vitamin D3', '1000 IU']);
+  testWidgets('retake asks for the same step again with a new photo', (
+    tester,
+  ) async {
+    scanner
+      ..photos.addAll([_photo(), _photo()])
+      ..areaTexts.add('Fictionol');
+    await openAdd(tester);
+    await startMarking(tester);
+    await tapKey(tester, 'markTakePhoto');
+    await tapKey(tester, 'areaRetake');
+    expect(scanner.photosDeleted, 1);
+    expect(find.text('Step 1 of 2'), findsOneWidget);
+    await tapKey(tester, 'markTakePhoto');
+    await highlight(tester);
+    await confirm(tester);
+    expect(field(tester, 'nameField'), 'Fictionol');
+    expect(scanner.photosTaken, 2);
+  });
+
+  testWidgets('an area with no text says so; highlight again clears it', (
+    tester,
+  ) async {
+    scanner.photos.add(_photo());
+    await openAdd(tester);
+    await startMarking(tester);
+    await tapKey(tester, 'markTakePhoto');
+    await highlight(tester);
+    expect(find.byKey(const Key('areaNothing')), findsOneWidget);
+    expect(find.byKey(const Key('areaConfirm')), findsNothing);
+    await tapKey(tester, 'areaRedo');
+    expect(find.byKey(const Key('highlightBox')), findsNothing);
+    expect(find.byKey(const Key('areaNothing')), findsNothing);
+  });
+
+  testWidgets('a tap is not a highlight', (tester) async {
+    scanner.photos.add(_photo());
+    await openAdd(tester);
+    await startMarking(tester);
+    await tapKey(tester, 'markTakePhoto');
+    await highlight(tester, by: const Offset(4, 30));
+    expect(scanner.areasRead, isEmpty);
+    expect(find.byKey(const Key('highlightBox')), findsNothing);
+  });
+
+  testWidgets('a vitamin has one step; its highlighted words are tapped', (
+    tester,
+  ) async {
+    scanner
+      ..photos.add(_photo())
+      ..areaTexts.add('NATUREX Vitamin D3');
     await openAdd(tester);
     await tester.tap(find.byKey(const Key('kind-vitamin')));
     await tester.pumpAndSettle();
-    await openMark(tester);
-    await tapKey(tester, 'box-0');
-    await tapKey(tester, 'line-1');
-    await tapKey(tester, 'markDone');
-    final chip = tester.widget<FilterChip>(
-      find.widgetWithText(FilterChip, 'NATUREX'),
-    );
-    expect(chip.selected, isTrue);
-    expect(
-      tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'D3')).selected,
-      isTrue,
-    );
+    await startMarking(tester);
+    expect(find.text('Step 1 of 1'), findsOneWidget);
+    await tapKey(tester, 'markTakePhoto');
+    await highlight(tester);
+    await confirm(tester);
+    for (final word in ['NATUREX', 'D3']) {
+      expect(
+        tester
+            .widget<FilterChip>(find.widgetWithText(FilterChip, word))
+            .selected,
+        isTrue,
+      );
+    }
     expect(field(tester, 'nameField'), contains('NATUREX'));
-    expect(scanner.markDisposed, 1);
   });
 
-  testWidgets('going back changes nothing and deletes the photo', (
+  testWidgets('going back stops, keeps nothing new, deletes the photo', (
     tester,
   ) async {
-    scanner.markable = _photo(['Fictlonol', '2.5 mg']);
-    await openMark(tester);
+    scanner
+      ..photos.add(_photo())
+      ..areaTexts.add('Fictionol');
+    await openAdd(tester);
+    await startMarking(tester);
+    await tapKey(tester, 'markTakePhoto');
     await tester.pageBack();
     await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
     expect(field(tester, 'nameField'), '');
-    expect(scanner.markDisposed, 1);
+    expect(scanner.photosDeleted, 1);
   });
 
-  testWidgets('a photo with no text says so', (tester) async {
-    scanner.markable = _photo([]);
-    await openMark(tester);
-    expect(find.byKey(const Key('markNothing')), findsOneWidget);
-    expect(find.byType(MarkPhotoScreen), findsNothing);
-    expect(scanner.markDisposed, 1);
+  testWidgets('cancel before the photo takes none', (tester) async {
+    scanner.photos.add(_photo());
+    await openAdd(tester);
+    await startMarking(tester);
+    await tapKey(tester, 'markStop');
+    expect(scanner.photosTaken, 0);
+    expect(find.byType(AlertDialog), findsNothing);
   });
 
-  testWidgets('a read failure is explained', (tester) async {
-    scanner
-      ..markable = _photo(['x'])
-      ..failure = 'fictional failure';
-    await openMark(tester);
+  testWidgets('a camera failure is explained', (tester) async {
+    scanner.failure = 'fictional failure';
+    await openAdd(tester);
+    await startMarking(tester);
+    await tapKey(tester, 'markTakePhoto');
     expect(find.byKey(const Key('readFailure')), findsOneWidget);
   });
 }

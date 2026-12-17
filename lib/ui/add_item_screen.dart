@@ -92,6 +92,10 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   String? _markedName;
   String? _markedStrength;
 
+  /// How the phone read a highlighted name, kept as an alias when the
+  /// person corrected it, so bottle checks still match that reading.
+  String? _markedRead;
+
   /// Once the person types a name, tapping words no longer fills it.
   var _nameTyped = false;
 
@@ -477,6 +481,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     _kind = kind;
     _markedName = null;
     _markedStrength = null;
+    _markedRead = null;
     _sides.clear();
     _draft = null;
     _din = null;
@@ -777,64 +782,120 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     });
   }
 
-  /// The person marks the name and strength (or a vitamin's words) on a
-  /// photo (spec 9.1 step 3). The whole photo is read as usual first; what
-  /// was marked then wins. The photo stays in memory only.
+  /// "Mark it on a photo" (owner's design): one photo per step, the name
+  /// first, then the strength (a curved label may need two angles); a
+  /// vitamin has one step for its words. In each, the person highlights the
+  /// text with a finger, the phone reads only that area, and they confirm.
+  /// Nothing is highlighted for them. Photos stay in memory only.
   Future<void> _markOnPhoto() async {
     final l10n = AppLocalizations.of(context);
-    final MarkablePhoto? photo;
-    try {
-      photo = await ref.read(labelScannerProvider).takeMarkablePhoto();
-    } on LabelReadException catch (e) {
-      if (mounted) showReadFailure(context, e);
-      return;
-    }
-    if (photo == null) return;
-    if (!mounted || photo.lines.isEmpty) {
-      unawaited(photo.dispose());
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            key: const Key('markNothing'),
-            content: Text(l10n.markNothing),
+    final scanner = ref.read(labelScannerProvider);
+    final steps = _vitamin
+        ? const [MarkStep.words]
+        : const [MarkStep.name, MarkStep.strength];
+    for (final (i, step) in steps.indexed) {
+      final title = l10n.markStepOf(i + 1, steps.length);
+      while (true) {
+        final go = await _askForPhoto(step, title);
+        if (!mounted || go == null) return;
+        if (!go) break; // Skipped.
+        final LabelPhoto? photo;
+        try {
+          photo = await scanner.takePhoto();
+        } on LabelReadException catch (e) {
+          if (mounted) showReadFailure(context, e);
+          return;
+        }
+        if (photo == null) continue; // Camera closed: ask again.
+        if (!mounted) {
+          unawaited(photo.dispose());
+          return;
+        }
+        final outcome = await Navigator.of(context).push<AreaOutcome>(
+          MaterialPageRoute(
+            builder: (_) => HighlightScreen(
+              photo: photo!,
+              step: step,
+              scanner: scanner,
+              title: title,
+            ),
           ),
         );
+        if (!mounted) return;
+        switch (outcome) {
+          case null:
+            return; // Back: stop here, keep what was confirmed.
+          case AreaRetake():
+            continue;
+          case AreaConfirmed():
+            _useMarked(step, outcome);
+        }
+        break;
       }
-      return;
     }
-    final text = photo.text;
-    final vitamin = _vitamin;
-    final result = await Navigator.of(context).push<MarkResult>(
-      MaterialPageRoute(
-        builder: (_) => MarkPhotoScreen(photo: photo!, vitamin: vitamin),
+  }
+
+  /// Before each photo, says what it should show. True to take it, false
+  /// to skip this step (the strength only), null to stop.
+  Future<bool?> _askForPhoto(MarkStep step, String title) {
+    final l10n = AppLocalizations.of(context);
+    return showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(title),
+        content: Text(switch (step) {
+          MarkStep.name => l10n.markNamePhoto,
+          MarkStep.strength => l10n.markStrengthPhoto,
+          MarkStep.words => l10n.markWordsPhoto,
+        }),
+        actions: [
+          TextButton(
+            key: const Key('markStop'),
+            onPressed: () => Navigator.of(c).pop(),
+            child: Text(l10n.cancel),
+          ),
+          if (step == MarkStep.strength)
+            TextButton(
+              key: const Key('markSkip'),
+              onPressed: () => Navigator.of(c).pop(false),
+              child: Text(l10n.skipButton),
+            ),
+          FilledButton(
+            key: const Key('markTakePhoto'),
+            onPressed: () => Navigator.of(c).pop(true),
+            child: Text(l10n.markTakePhoto),
+          ),
+        ],
       ),
     );
-    if (result == null || !mounted) return;
-    _useText(text, another: _draft != null || _words.isNotEmpty);
-    setState(() {
-      if (vitamin) {
+  }
+
+  void _useMarked(MarkStep step, AreaConfirmed marked) => setState(() {
+    switch (step) {
+      case MarkStep.name:
+        final name = markedName(marked.text);
+        _name.text = name;
+        _nameTyped = true;
+        _markedName = name;
+        _markedRead = markedName(marked.read);
+      case MarkStep.strength:
+        final strength = markedStrength(marked.text);
+        _strength.text = strength;
+        _markedStrength = strength;
+      case MarkStep.words:
+        final words = markedWords(marked.text);
         _words = [
           ..._words,
-          for (final w in result.words)
+          for (final w in words)
             if (!_words.contains(w)) w,
         ];
-        for (final w in result.words) {
+        for (final w in words) {
           if (!_tapped.contains(w)) _tapped.add(w);
         }
         _wordsError = null;
         if (!_nameTyped) _name.text = _tapped.join(' ');
-        return;
-      }
-      if (result.name case final name?) {
-        _name.text = name;
-        _markedName = name;
-      }
-      if (result.strength case final strength?) {
-        _strength.text = strength;
-        _markedStrength = strength;
-      }
-    });
-  }
+    }
+  });
 
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
@@ -863,7 +924,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
         for (final n in {
           ...?_din?.names,
           // How the phone read a marked name, if the person corrected it.
-          ?_markedName,
+          if (_markedRead case final read? when read.length <= 120) read,
         })
           if (n.toLowerCase() != _name.text.trim().toLowerCase()) n,
       ],
