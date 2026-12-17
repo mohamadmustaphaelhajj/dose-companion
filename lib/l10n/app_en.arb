@@ -726,5 +726,33 @@
   "whenNeededNotToday": "Not taken today",
   "@whenNeededNotToday": {
     "description": "Caregiver: no as-needed take today"
+  },
+  "scanLabel": "Scan the label",
+  "@scanLabel": {
+    "description": "Button: read a medication label with the camera"
+  },
+  "scanAgain": "Scan again",
+  "@scanAgain": {
+    "description": "Button: read the label again"
+  },
+  "scanFromLabel": "From the label",
+  "@scanFromLabel": {
+    "description": "Title of what the scan found"
+  },
+  "scanDirections": "Directions on the label:",
+  "@scanDirections": {
+    "description": "Label for the verbatim directions"
+  },
+  "scanCheck": "Check everything before saving.",
+  "@scanCheck": {
+    "description": "Reminder to review the scanned fields"
+  },
+  "scanChooseTimes": "Choose the times yourself.",
+  "@scanChooseTimes": {
+    "description": "When the directions were not clear enough"
+  },
+  "scanNothing": "Couldn’t read this label. Try again in good light, or type it in.",
+  "@scanNothing": {
+    "description": "Nothing useful was read"
   }
 }

@@ -3,6 +3,7 @@ import 'package:domain/domain.dart';
 import 'package:dose_companion/data/local/database.dart';
 import 'package:dose_companion/data/sync/remote_api.dart';
 import 'package:dose_companion/reminders/reminder_service.dart';
+import 'package:dose_companion/scan/label_scanner.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -113,8 +114,10 @@ List<Override> testOverrides(
   FakeNotifications? notifications,
   FakeRemote? remote,
   bool onboarded = true,
+  FakeLabelScanner? scanner,
 ]) => [
   if (onboarded) phoneRoleProvider.overrideWith(SetUpPatientPhone.new),
+  labelScannerProvider.overrideWithValue(scanner ?? FakeLabelScanner()),
   notificationGatewayProvider.overrideWithValue(
     notifications ?? FakeNotifications(),
   ),
@@ -338,3 +341,16 @@ Finder formScrollable() => find
 /// How the app shows an instant in English on this machine's time zone.
 String shownTime(DateTime utc) => const DefaultMaterialLocalizations()
     .formatTimeOfDay(TimeOfDay.fromDateTime(utc.toLocal()));
+
+/// Returns [text] as if the camera read it; null means the person cancelled.
+class FakeLabelScanner implements LabelScanner {
+  FakeLabelScanner([this.text]);
+  String? text;
+  var reads = 0;
+
+  @override
+  Future<String?> readLabel() async {
+    reads++;
+    return text;
+  }
+}

@@ -57,6 +57,9 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   String? _daysError;
   var _priority = Priority.normal;
 
+  /// What the last label scan read, shown for review (spec 9.1 step 5).
+  LabelDraft? _draft;
+
   /// As-needed limits, kept only when the label prints them.
   var _labelHours = false;
   var _hoursApart = 4;
@@ -85,6 +88,19 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (widget.editing == null) ...[
+              OutlinedButton.icon(
+                key: const Key('scanLabel'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                ),
+                icon: const Icon(Icons.document_scanner_outlined),
+                label: Text(_draft == null ? l10n.scanLabel : l10n.scanAgain),
+                onPressed: _saving ? null : _scan,
+              ),
+              if (_draft case final draft?) _DraftCard(draft: draft),
+              const SizedBox(height: 8),
+            ],
             TextFormField(
               key: const Key('nameField'),
               controller: _name,
@@ -319,6 +335,47 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     ];
   }
 
+  /// Reads a label and fills in what it found. Everything stays editable;
+  /// unclear timing is left for the person to choose (spec 9.5).
+  Future<void> _scan() async {
+    final text = await ref.read(labelScannerProvider).readLabel();
+    if (text == null || !mounted) return;
+    final draft = LabelParser.parse(text);
+    setState(() {
+      _draft = draft;
+      if (draft.name != null) _name.text = draft.name!;
+      if (draft.strength != null) _strength.text = draft.strength!;
+      final timing = draft.timing;
+      if (timing == null) return;
+      if (timing.asNeeded) {
+        _pattern = SchedulePattern.asNeeded;
+        return;
+      }
+      final times = switch (timing) {
+        ParsedTiming(:final timesPerDay?) => _spread[timesPerDay],
+        ParsedTiming(:final everyNHours?)
+            when 24 % everyNHours == 0 &&
+                24 ~/ everyNHours <= Schedule.maxTimesPerDay =>
+          Schedule.everyNHoursTimes(const LocalTime(8, 0), everyNHours)..sort(),
+        _ => null,
+      };
+      if (times == null) return;
+      _pattern = SchedulePattern.dailyTimes;
+      _timesError = null;
+      _times
+        ..clear()
+        ..addAll(times);
+    });
+  }
+
+  /// Starting times for "N times a day"; the person adjusts them.
+  static const _spread = {
+    1: [LocalTime(8, 0)],
+    2: [LocalTime(8, 0), LocalTime(20, 0)],
+    3: [LocalTime(8, 0), LocalTime(14, 0), LocalTime(20, 0)],
+    4: [LocalTime(8, 0), LocalTime(12, 0), LocalTime(16, 0), LocalTime(20, 0)],
+  };
+
   Repeat get _repeat => switch (_pattern) {
     SchedulePattern.weekly => Repeat.weekdays({..._weekdays}),
     SchedulePattern.everyNDays => Repeat.everyNDays(_everyN),
@@ -369,6 +426,8 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
       times: asNeeded ? const [] : List.of(_times),
       repeat: _repeat,
       priority: _priority,
+      directionsText: _draft?.directions,
+      din: _draft?.din,
     );
     final editing = widget.editing;
     if (editing != null) {
@@ -463,4 +522,64 @@ class _Stepper extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// What the label said, verbatim, with a reminder to check (spec 9.1).
+class _DraftCard extends StatelessWidget {
+  const _DraftCard({required this.draft});
+  final LabelDraft draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final nothing =
+        draft.name == null &&
+        draft.strength == null &&
+        draft.directions == null;
+    return Card(
+      key: const Key('labelDraft'),
+      margin: const EdgeInsets.only(top: 8),
+      color: theme.colorScheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: nothing
+              ? [Text(l10n.scanNothing, style: theme.textTheme.bodyLarge)]
+              : [
+                  Text(l10n.scanFromLabel, style: theme.textTheme.titleMedium),
+                  if (draft.directions case final directions?) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.scanDirections,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    Text(
+                      directions,
+                      key: const Key('labelDirections'),
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                    if (draft.timing == null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          l10n.scanChooseTimes,
+                          key: const Key('scanChooseTimes'),
+                          style: theme.textTheme.bodyLarge,
+                        ),
+                      ),
+                  ],
+                  const SizedBox(height: 8),
+                  Text(
+                    l10n.scanCheck,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+        ),
+      ),
+    );
+  }
 }
