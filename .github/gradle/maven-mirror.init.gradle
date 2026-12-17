@@ -16,3 +16,12 @@ beforeSettings { settings ->
         maven { url = mirror }
     }
 }
+
+// Plugins such as flutter_timezone declare mavenCentral() in their own
+// buildscript block; put the mirror first there too. (Project-level
+// `repositories` are left alone: Flutter's build rejects those.)
+allprojects {
+    buildscript.repositories {
+        maven { url = mirror }
+    }
+}
