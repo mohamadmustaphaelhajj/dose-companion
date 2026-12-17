@@ -124,6 +124,7 @@ final class NewItem {
     this.din,
     this.lockedPattern = false,
     this.tokens = const [],
+    this.aliases = const [],
   });
   final String displayName;
   final String? strengthText;
@@ -147,6 +148,10 @@ final class NewItem {
   /// Words the person tapped on a vitamin or supplement bottle; at dose time
   /// the bottle check looks for them (spec 9.2, 9.3).
   final List<String> tokens;
+
+  /// Other names for the same medication, such as the brand and generic
+  /// names from a DIN lookup, so the bottle check finds either (spec 8.1).
+  final List<String> aliases;
 
   /// Stored `verification_method`: tapped words when there are any.
   String get verificationMethod => tokens.isEmpty ? 'none' : 'tapped_words';
@@ -311,6 +316,7 @@ class CareRepository {
               strengthText: Value(
                 strength == null || strength.isEmpty ? null : strength,
               ),
+              aliases: Value(jsonEncode(item.aliases)),
               verificationMethod: item.verificationMethod,
               verificationParams: Value(jsonEncode(item.verificationParams)),
               source: 'other',

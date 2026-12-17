@@ -238,7 +238,7 @@ class CaregiverService {
           'strength_text': strength == null || strength.isEmpty
               ? null
               : strength,
-          'aliases': <String>[],
+          'aliases': item.aliases,
           'verification_method': item.verificationMethod,
           'verification_params': item.verificationParams,
           'source': 'other',

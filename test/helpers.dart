@@ -3,6 +3,7 @@ import 'package:domain/domain.dart';
 import 'package:dose_companion/data/local/database.dart';
 import 'package:dose_companion/data/sync/remote_api.dart';
 import 'package:dose_companion/reminders/reminder_service.dart';
+import 'package:dose_companion/scan/din_lookup.dart';
 import 'package:dose_companion/scan/label_scanner.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -115,7 +116,9 @@ List<Override> testOverrides(
   FakeRemote? remote,
   bool onboarded = true,
   FakeLabelScanner? scanner,
+  FakeDinLookup? din,
 ]) => [
+  dinLookupProvider.overrideWithValue(din ?? FakeDinLookup()),
   if (onboarded) phoneRoleProvider.overrideWith(SetUpPatientPhone.new),
   labelScannerProvider.overrideWithValue(scanner ?? FakeLabelScanner()),
   notificationGatewayProvider.overrideWithValue(
@@ -352,5 +355,18 @@ class FakeLabelScanner implements LabelScanner {
   Future<String?> readLabel() async {
     reads++;
     return text;
+  }
+}
+
+/// DIN lookups answered from a map; unknown DINs give no hint.
+class FakeDinLookup implements DinLookup {
+  FakeDinLookup([this.products = const {}]);
+  final Map<String, DinProduct> products;
+  final asked = <String>[];
+
+  @override
+  Future<DinProduct?> lookup(String din) async {
+    asked.add(din);
+    return products[din];
   }
 }

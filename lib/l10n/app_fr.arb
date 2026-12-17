@@ -183,5 +183,8 @@
   "wordsHint": "Au moins un. Deux, c’est mieux, par exemple le nom et la quantité.",
   "wordsRequired": "Touchez au moins un mot sur le flacon.",
   "scanBottle": "Photographier le flacon",
-  "bottleChecked": "Flacon vérifié"
+  "bottleChecked": "Flacon vérifié",
+  "dinLooking": "Vérification du DIN auprès de Santé Canada…",
+  "dinFound": "Santé Canada indique ce DIN comme {product}.",
+  "dinMismatch": "L’étiquette indique {label}, mais Santé Canada indique {listed} pour ce DIN. Vérifiez le dosage."
 }

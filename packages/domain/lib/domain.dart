@@ -6,6 +6,7 @@ library;
 
 export 'src/dose_event.dart';
 export 'src/dose_status.dart';
+export 'src/din_product.dart';
 export 'src/double_dose_guard.dart';
 export 'src/label_matcher.dart';
 export 'src/label_parser.dart';
