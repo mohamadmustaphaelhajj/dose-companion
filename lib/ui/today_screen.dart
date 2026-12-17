@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/providers.dart';
 import '../app/today.dart';
 import '../l10n/generated/app_localizations.dart';
+import '../reminders/reminder_text.dart';
 import 'add_item_screen.dart';
 import 'history_screen.dart';
 import 'language_sheet.dart';
@@ -17,8 +18,29 @@ class TodayScreen extends ConsumerStatefulWidget {
   ConsumerState<TodayScreen> createState() => _TodayScreenState();
 }
 
-class _TodayScreenState extends ConsumerState<TodayScreen> {
+class _TodayScreenState extends ConsumerState<TodayScreen>
+    with WidgetsBindingObserver {
   bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// A reminder button may have recorded something while the app was in the
+  /// background, so reload on return and re-plan (also catches a new day).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    afterChange(ref, AppLocalizations.of(context));
+  }
 
   @override
   void didChangeDependencies() {
@@ -32,7 +54,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   /// reminders on every app start (iOS re-fill, spec 7.3).
   Future<void> _startReminders(AppLocalizations l10n) async {
     final gateway = ref.read(notificationGatewayProvider);
-    await gateway.init();
+    await gateway.init(
+      reminderLabels(l10n),
+      onAction: (action, slotKeys) =>
+          handleReminderAction(ref, l10n, action, slotKeys),
+    );
     await gateway.requestPermissions();
     ref.invalidate(reminderHealthProvider);
     await ref.read(remindersRefresherProvider)(l10n);

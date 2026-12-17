@@ -7,6 +7,7 @@ import '../data/local/dose_journal.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../reminders/local_notifications.dart';
 import '../reminders/reminder_service.dart';
+import '../reminders/reminder_text.dart';
 import 'today.dart';
 
 /// The on-device database. Tests override this with an in-memory one.
@@ -56,17 +57,31 @@ final reminderServiceProvider = Provider<ReminderService>(
 );
 
 /// Re-plans every reminder after any change, in the current language.
-Future<void> refreshReminders(Ref ref, AppLocalizations l10n) =>
-    ref.read(reminderServiceProvider).refresh(ref.read(clockProvider)(), (r) {
-      return (
-        title: r.ring ? l10n.reminderTitle : l10n.reminderFollowUpTitle,
-        body: r.itemNames.join(', '),
-      );
-    });
+Future<void> refreshReminders(Ref ref, AppLocalizations l10n) => ref
+    .read(reminderServiceProvider)
+    .refresh(ref.read(clockProvider)(), reminderText(l10n));
+
+/// A reminder button tapped while the app is running: apply it, then reload
+/// and re-plan.
+Future<void> handleReminderAction(
+  WidgetRef ref,
+  AppLocalizations l10n,
+  String actionId,
+  List<String> slotKeys,
+) async {
+  final changed = await applyReminderAction(
+    ref.read(todayServiceProvider),
+    actionId,
+    slotKeys,
+    ref.read(clockProvider)(),
+  );
+  if (changed) await afterChange(ref, l10n);
+}
 
 /// After a write: reload Today and reschedule reminders.
 Future<void> afterChange(WidgetRef ref, AppLocalizations l10n) async {
   ref.invalidate(todayProvider);
+  ref.invalidate(historyProvider);
   await ref.read(remindersRefresherProvider)(l10n);
 }
 

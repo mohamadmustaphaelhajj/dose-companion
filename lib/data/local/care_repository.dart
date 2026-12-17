@@ -56,6 +56,42 @@ class CareRepository {
     return id;
   }
 
+  static const _snoozePrefix = 'snooze:';
+
+  /// Remembers that reminders for [slotKey] wait until [until] (spec 7.2).
+  /// Kept on the phone only; it changes when reminders arrive, not the record.
+  Future<void> setSnooze(String slotKey, DateTime until) => _db
+      .into(_db.localSettings)
+      .insertOnConflictUpdate(
+        LocalSettingsCompanion.insert(
+          key: '$_snoozePrefix$slotKey',
+          value: until.toUtc().toIso8601String(),
+        ),
+      );
+
+  /// Snoozes that end after [now], by slot key. Older ones are removed.
+  Future<Map<String, DateTime>> snoozes(DateTime now) async {
+    final rows = await (_db.select(
+      _db.localSettings,
+    )..where((s) => s.key.like('$_snoozePrefix%'))).get();
+    final result = <String, DateTime>{};
+    final stale = <String>[];
+    for (final row in rows) {
+      final until = DateTime.tryParse(row.value);
+      if (until == null || !until.isAfter(now)) {
+        stale.add(row.key);
+      } else {
+        result[row.key.substring(_snoozePrefix.length)] = until;
+      }
+    }
+    if (stale.isNotEmpty) {
+      await (_db.delete(
+        _db.localSettings,
+      )..where((s) => s.key.isIn(stale))).go();
+    }
+    return result;
+  }
+
   Future<LocalPatient?> patient() async {
     final row = await (_db.select(
       _db.persons,

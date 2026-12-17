@@ -123,6 +123,7 @@ class TodayService {
   Future<List<ReminderSlot>> reminderSlots(DateTime now, {int days = 7}) async {
     final planned = await _repo.plannedItems();
     final rows = await _repo.itemRows();
+    final snoozes = await _repo.snoozes(now);
     final result = <ReminderSlot>[];
     for (final item in planned) {
       final row = rows[item.itemId]!;
@@ -146,12 +147,73 @@ class TodayService {
               scheduledAt: slot.scheduledAt,
               expiresAt: expires,
               priority: Priority.values.byName(row.priority),
+              snoozedUntil: snoozes[slot.key],
             ),
           );
         }
       }
     }
     return result;
+  }
+
+  /// The dose behind a reminder's slot key, or null when the item or slot no
+  /// longer exists (for example after a schedule edit).
+  Future<TodayEntry?> entryFor(String slotKey, DateTime now) async {
+    final parts = slotKey.split('|');
+    if (parts.length != 5) return null;
+    final LocalDate date;
+    try {
+      date = LocalDate.parse(parts[2]);
+    } on FormatException {
+      return null;
+    }
+    final planned = await _repo.plannedItems();
+    final item = planned.where((p) => p.itemId == parts[0]).firstOrNull;
+    final row = (await _repo.itemRows())[parts[0]];
+    if (item == null || row == null) return null;
+    final slot = item.slotsOn(date).where((s) => s.key == slotKey).firstOrNull;
+    if (slot == null) return null;
+    return TodayEntry(
+      slot: slot,
+      item: row,
+      planned: item,
+      state: SlotState.derive(
+        await _journal.eventsForSlot(slotKey),
+        now: now,
+        windowEnd: item.expiresAt(slot),
+      ),
+    );
+  }
+
+  /// "I'm not sure" from a reminder: records `unsure` so reminders stop and
+  /// the dose shows as unsure, never as taken (spec 7.2, 5.3). Returns false
+  /// when the slot is already resolved or unsure.
+  Future<bool> recordUnsure(TodayEntry entry, DateTime now) async {
+    if (entry.state.status == DoseStatus.skipped) return false;
+    final refusal = checkNewRecord(
+      current: entry.state,
+      type: DoseEventType.unsure,
+      scheduledAt: entry.slot.scheduledAt,
+      now: now,
+      explicitAction: true,
+    );
+    if (refusal != null) return false;
+    await _record(entry, now, DoseEventType.unsure);
+    return true;
+  }
+
+  /// "Snooze" from a reminder: the next reminder comes 10 minutes from now,
+  /// never past the window end. Returns the new time, or null when the window
+  /// ends first or the dose no longer needs reminding.
+  Future<DateTime?> snooze(TodayEntry entry, DateTime now) async {
+    if (entry.state.status != DoseStatus.pending) return null;
+    final until = ReminderPolicy.snooze(
+      now.toUtc(),
+      entry.planned.expiresAt(entry.slot),
+    );
+    if (until == null) return null;
+    await _repo.setSnooze(entry.slot.key, until);
+    return until;
   }
 
   Future<TakeCheck> checkTake(TodayEntry entry, DateTime now) async {

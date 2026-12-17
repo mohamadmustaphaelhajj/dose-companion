@@ -212,5 +212,13 @@
   "statusNotRecorded": "Not recorded",
   "@statusNotRecorded": {
     "description": "Patient-facing wording for a missed dose (spec 6.9)."
+  },
+  "reminderSnooze": "Snooze 10 min",
+  "@reminderSnooze": {
+    "description": "Notification button: remind again in 10 minutes. Keep short."
+  },
+  "reminderUnsure": "I'm not sure",
+  "@reminderUnsure": {
+    "description": "Notification button: the person does not remember whether they took the dose. Records 'unsure', never 'taken'. Keep short."
   }
 }
