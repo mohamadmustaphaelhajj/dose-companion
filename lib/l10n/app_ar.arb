@@ -37,5 +37,7 @@
   "tooManyTimes": "8 أوقات يوميًا كحد أقصى.",
   "needOneTime": "أضف وقتًا واحدًا على الأقل.",
   "save": "حفظ",
-  "meName": "أنا"
+  "meName": "أنا",
+  "reminderTitle": "حان وقت دوائك",
+  "reminderFollowUpTitle": "لم يُسجَّل بعد"
 }

@@ -98,3 +98,18 @@ jobs:
           name: dose-companion-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 7
+
+  ios:
+    name: iOS build (no signing)
+    runs-on: macos-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Build for iPhone without signing
+        # Proves the iPhone app compiles; installing needs an Apple account.
+        run: flutter build ios --debug --no-codesign

@@ -9,11 +9,35 @@ import 'add_item_screen.dart';
 import 'language_sheet.dart';
 
 /// Today's doses in time order (spec 6.5), with large Taken buttons.
-class TodayScreen extends ConsumerWidget {
+class TodayScreen extends ConsumerStatefulWidget {
   const TodayScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TodayScreen> createState() => _TodayScreenState();
+}
+
+class _TodayScreenState extends ConsumerState<TodayScreen> {
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    _startReminders(AppLocalizations.of(context));
+  }
+
+  /// Sets up notifications, asks for permission once, and schedules
+  /// reminders on every app start (iOS re-fill, spec 7.3).
+  Future<void> _startReminders(AppLocalizations l10n) async {
+    final gateway = ref.read(notificationGatewayProvider);
+    await gateway.init();
+    await gateway.requestPermissions();
+    await ref.read(remindersRefresherProvider)(l10n);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final today = ref.watch(todayProvider);
     return Scaffold(
@@ -154,7 +178,7 @@ class _DoseCard extends ConsumerWidget {
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size.fromHeight(56),
                         ),
-                        onPressed: () => _skip(ref),
+                        onPressed: () => _skip(context, ref),
                         child: Text(l10n.skipButton),
                       ),
                     ),
@@ -201,21 +225,23 @@ class _DoseCard extends ConsumerWidget {
         if (!confirmed) return;
     }
     await service.recordTaken(entry, now, confirmed: confirmed);
-    ref.invalidate(todayProvider);
+    await afterChange(ref, l10n);
   }
 
-  Future<void> _skip(WidgetRef ref) async {
+  Future<void> _skip(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
     await ref
         .read(todayServiceProvider)
         .recordSkipped(entry, ref.read(clockProvider)());
-    ref.invalidate(todayProvider);
+    await afterChange(ref, l10n);
   }
 
   Future<void> _undo(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
     await ref
         .read(todayServiceProvider)
         .undoTake(entry, ref.read(clockProvider)());
-    ref.invalidate(todayProvider);
+    await afterChange(ref, l10n);
   }
 
   static Future<bool> _confirm(

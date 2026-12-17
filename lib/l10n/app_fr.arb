@@ -37,5 +37,7 @@
   "tooManyTimes": "8 heures par jour au maximum.",
   "needOneTime": "Ajoutez au moins une heure.",
   "save": "Enregistrer",
-  "meName": "Moi"
+  "meName": "Moi",
+  "reminderTitle": "C’est l’heure de votre médicament",
+  "reminderFollowUpTitle": "Pas encore enregistré"
 }

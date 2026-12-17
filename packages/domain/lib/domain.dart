@@ -10,6 +10,7 @@ export 'src/double_dose_guard.dart';
 export 'src/local_time.dart';
 export 'src/planner.dart';
 export 'src/priority.dart';
+export 'src/reminder_plan.dart';
 export 'src/reminder_policy.dart';
 export 'src/schedule.dart';
 export 'src/slot.dart';

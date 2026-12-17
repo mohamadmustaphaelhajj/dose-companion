@@ -1,5 +1,7 @@
 import 'package:dose_companion/app/providers.dart';
+import 'package:domain/domain.dart';
 import 'package:dose_companion/data/local/database.dart';
+import 'package:dose_companion/reminders/reminder_service.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -18,7 +20,37 @@ AppDatabase memoryDb() {
   return AppDatabase(NativeDatabase.memory());
 }
 
-List<Override> testOverrides(AppDatabase db, TestClock clock) => [
+/// Records what would be scheduled, instead of touching the platform.
+class FakeNotifications implements NotificationGateway {
+  final scheduled = <(PlannedReminder, ReminderText)>[];
+  var permissionAsked = 0;
+  var initialized = false;
+
+  @override
+  Future<void> init() async => initialized = true;
+
+  @override
+  Future<bool> requestPermissions() async {
+    permissionAsked++;
+    return true;
+  }
+
+  @override
+  Future<void> cancelAll() async => scheduled.clear();
+
+  @override
+  Future<void> schedule(PlannedReminder r, ReminderText text) async =>
+      scheduled.add((r, text));
+}
+
+List<Override> testOverrides(
+  AppDatabase db,
+  TestClock clock, [
+  FakeNotifications? notifications,
+]) => [
+  notificationGatewayProvider.overrideWithValue(
+    notifications ?? FakeNotifications(),
+  ),
   databaseProvider.overrideWithValue(db),
   clockProvider.overrideWithValue(clock.call),
   deviceZoneProvider.overrideWithValue(() async => testZone),

@@ -176,5 +176,13 @@
   "meName": "Me",
   "@meName": {
     "description": "Default name for the person using this phone."
+  },
+  "reminderTitle": "Time for your medication",
+  "@reminderTitle": {
+    "description": "Title of the first reminder for a dose."
+  },
+  "reminderFollowUpTitle": "Not recorded yet",
+  "@reminderFollowUpTitle": {
+    "description": "Title of a follow-up reminder. Never suggests taking another dose."
   }
 }

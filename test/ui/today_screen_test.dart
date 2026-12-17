@@ -7,6 +7,7 @@ import '../helpers.dart';
 
 void main() {
   late TestClock clock;
+  late FakeNotifications notifications;
 
   Future<void> pump(WidgetTester tester) async {
     tester.platformDispatcher.localesTestValue = const [Locale('en')];
@@ -15,9 +16,10 @@ void main() {
     addTearDown(db.close);
     // 2026-12-16 06:00 in Toronto.
     clock = TestClock(DateTime.utc(2026, 12, 16, 11));
+    notifications = FakeNotifications();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: testOverrides(db, clock),
+        overrides: testOverrides(db, clock, notifications),
         child: const DoseCompanionApp(),
       ),
     );
@@ -42,6 +44,9 @@ void main() {
   testWidgets('empty state invites adding a medication', (tester) async {
     await pump(tester);
     expect(find.byKey(const Key('todayEmpty')), findsOneWidget);
+    expect(notifications.initialized, isTrue);
+    expect(notifications.permissionAsked, 1);
+    expect(notifications.scheduled, isEmpty);
   });
 
   testWidgets('a name is required', (tester) async {
@@ -59,12 +64,16 @@ void main() {
     expect(find.text('Fictionol'), findsOneWidget);
     expect(find.text('10 mg'), findsOneWidget);
     expect(find.text('Due'), findsOneWidget);
+    expect(notifications.scheduled.first.$2.title, 'Time for your medication');
+    expect(notifications.scheduled.first.$2.body, 'Fictionol');
 
     clock.now = DateTime.utc(2026, 12, 16, 13, 3); // 08:03 Toronto
     await tester.tap(find.byKey(const Key('takenButton')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Taken at'), findsOneWidget);
     expect(find.byKey(const Key('takenButton')), findsNothing);
+    // Today's reminders are gone; tomorrow's remain.
+    expect(notifications.scheduled.first.$1.at, DateTime.utc(2026, 12, 17, 13));
 
     await tester.tap(find.byKey(const Key('undoButton')));
     await tester.pumpAndSettle();

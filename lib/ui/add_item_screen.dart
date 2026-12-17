@@ -160,7 +160,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
         patient: patient,
         now: now,
       );
-      ref.invalidate(todayProvider);
+      await afterChange(ref, l10n);
       if (mounted) Navigator.of(context).pop();
     } finally {
       if (mounted) setState(() => _saving = false);
