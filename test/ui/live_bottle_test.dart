@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:domain/domain.dart';
+import 'package:dose_companion/app/benchmarks.dart';
 import 'package:dose_companion/data/local/care_repository.dart';
 import 'package:dose_companion/data/local/database.dart';
 import 'package:dose_companion/scan/live_label_reader.dart';
@@ -102,6 +103,7 @@ void main() {
   ];
 
   setUp(() {
+    Benchmarks.reset();
     scanner = FakeLabelScanner();
     live = FakeLiveLabelReader();
   });
@@ -126,6 +128,9 @@ void main() {
     expect(find.byType(LiveBottleScreen), findsNothing);
     expect(live.current.closed, isTrue);
     expect(find.text('This is Fictionol 2.5 mg.'), findsOneWidget);
+    // Timed for the phone check (spec 17).
+    expect(Benchmarks.cameraStarts, hasLength(1));
+    expect(Benchmarks.bottleChecks, hasLength(1));
 
     await tester.tap(find.byKey(const Key('dialogConfirm')));
     await tester.pumpAndSettle();

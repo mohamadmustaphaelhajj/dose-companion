@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/benchmarks.dart';
 import '../app/providers.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'helping_screen.dart';
@@ -32,12 +33,20 @@ class _Home extends ConsumerWidget {
   const _Home();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      switch (ref.watch(phoneRoleProvider)) {
-        AsyncData(value: PhoneRole.patient) => const TodayScreen(),
-        AsyncData(value: PhoneRole.helper) => const HelpingScreen(),
-        AsyncData(value: null) => const OnboardingScreen(),
-        AsyncError() => const TodayScreen(),
-        _ => const Scaffold(body: Center(child: CircularProgressIndicator())),
-      };
+  Widget build(BuildContext context, WidgetRef ref) {
+    final role = ref.watch(phoneRoleProvider);
+    if (role.hasValue) {
+      // Cold start ends at the first frame of a real screen (spec 17).
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => Benchmarks.markFirstFrame(),
+      );
+    }
+    return switch (role) {
+      AsyncData(value: PhoneRole.patient) => const TodayScreen(),
+      AsyncData(value: PhoneRole.helper) => const HelpingScreen(),
+      AsyncData(value: null) => const OnboardingScreen(),
+      AsyncError() => const TodayScreen(),
+      _ => const Scaffold(body: Center(child: CircularProgressIndicator())),
+    };
+  }
 }
