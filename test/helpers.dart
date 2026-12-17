@@ -6,6 +6,8 @@ import 'package:dose_companion/reminders/reminder_service.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 const testZone = 'America/Toronto';
 
@@ -323,3 +325,12 @@ class FakeRemote implements RemoteApi {
     people[i] = {...people[i], 'removed_at': '2026-12-17T00:00:00Z'};
   }
 }
+
+/// The scrolling list of the screen on top (text fields have their own
+/// inner scrollables, so `find.byType(Scrollable)` alone is ambiguous).
+Finder formScrollable() => find
+    .descendant(
+      of: find.byType(ListView).last,
+      matching: find.byType(Scrollable),
+    )
+    .first;

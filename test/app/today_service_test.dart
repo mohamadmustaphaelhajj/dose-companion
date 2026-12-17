@@ -210,7 +210,7 @@ void main() {
     );
     var meds = await service.medications(toronto(7));
     expect(meds.map((m) => m.$1.displayName), ['Abcol', 'Fictionol']);
-    expect(meds.last.$2, const [LocalTime(8, 0), LocalTime(20, 0)]);
+    expect(meds.last.$2.times, const [LocalTime(8, 0), LocalTime(20, 0)]);
     await service.stop(meds.first.$1.id, toronto(7));
     meds = await service.medications(toronto(7, 1));
     expect(meds.map((m) => m.$1.displayName), ['Fictionol']);
@@ -226,7 +226,7 @@ void main() {
     final entries = await service.entries(toronto(7, 1));
     expect(entries.map((e) => e.slot.time), const [LocalTime(9, 0)]);
     final meds = await service.medications(toronto(7, 1));
-    expect(meds.single.$2, const [LocalTime(9, 0)]);
+    expect(meds.single.$2.times, const [LocalTime(9, 0)]);
   });
 
   test('after a dose today, new times start tomorrow', () async {
@@ -251,5 +251,81 @@ void main() {
       LocalTime(10, 0),
       LocalTime(22, 0),
     ]);
+  });
+
+  test('weekday medications appear only on their days', () async {
+    // Dec 16 2026 is a Wednesday (ISO 3).
+    await repo.addItem(
+      const NewItem(
+        displayName: 'Weekly',
+        times: [LocalTime(9, 0)],
+        repeat: Repeat.weekdays({1, 3}),
+      ),
+      patient: patient,
+      now: toronto(6),
+    );
+    expect(
+      (await service.entries(toronto(7))).single.item.displayName,
+      'Weekly',
+    );
+    final thursday = DateTime.utc(2026, 12, 17, 12);
+    expect(await service.entries(thursday), isEmpty);
+    final monday = DateTime.utc(2026, 12, 21, 12);
+    expect(await service.entries(monday), hasLength(1));
+  });
+
+  test(
+    'every N days counts from the first day a time is still ahead',
+    () async {
+      await repo.addItem(
+        const NewItem(
+          displayName: 'Morning',
+          times: [LocalTime(8, 0)],
+          repeat: Repeat.everyNDays(3),
+        ),
+        patient: patient,
+        now: toronto(6),
+      );
+      // Added at 21:00, after its only time: it starts tomorrow.
+      await repo.addItem(
+        const NewItem(
+          displayName: 'Evening add',
+          times: [LocalTime(8, 0)],
+          repeat: Repeat.everyNDays(2),
+        ),
+        patient: patient,
+        now: toronto(21),
+      );
+      Future<List<String>> names(DateTime at) async => [
+        for (final e in await service.entries(at)) e.item.displayName,
+      ];
+      expect(await names(toronto(7)), ['Morning']);
+      expect(await names(DateTime.utc(2026, 12, 17, 12)), ['Evening add']);
+      expect(await names(DateTime.utc(2026, 12, 18, 12)), isEmpty);
+      expect(await names(DateTime.utc(2026, 12, 19, 12)), [
+        'Evening add',
+        'Morning',
+      ]);
+    },
+  );
+
+  test('priority is saved; changing times keeps the days', () async {
+    await repo.addItem(
+      const NewItem(
+        displayName: 'Weekly',
+        times: [LocalTime(9, 0)],
+        repeat: Repeat.weekdays({1, 3}),
+        priority: Priority.high,
+      ),
+      patient: patient,
+      now: toronto(6),
+    );
+    final med = (await service.medications(toronto(7))).single;
+    expect(med.$1.priority, 'high');
+    await service.changeTimes(med.$1.id, const [LocalTime(10, 0)], toronto(7));
+    final after = (await service.medications(toronto(7, 1))).single.$2;
+    expect(after.pattern, SchedulePattern.weekly);
+    expect(after.daysOfWeek, {1, 3});
+    expect(after.times, const [LocalTime(10, 0)]);
   });
 }

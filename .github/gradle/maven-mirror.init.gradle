@@ -1,7 +1,21 @@
-// CI only: try Google's public mirror of Maven Central first. Maven Central
-// rate-limits GitHub runners (HTTP 429), which broke Android builds. Anything
-// the mirror lacks still falls through to the normal repositories.
+// CI only: use Google's public mirror of Maven Central. Maven Central
+// rate-limits GitHub runners (HTTP 429), which broke Android builds.
 def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def central = 'https://repo.maven.apache.org/maven2'
+
+// Points every Maven Central declaration at the mirror. This rewrites
+// existing repositories instead of adding project-level ones, which
+// Flutter's build rejects. It matters because android/build.gradle.kts
+// declares mavenCentral() for all projects, and project repositories win
+// over settings ones, so a mirror added only in settings was skipped for
+// :app (okio 3.9.1 still came from Central and got 429).
+def redirectCentral = { repos ->
+    repos.withType(MavenArtifactRepository).configureEach { repo ->
+        if (repo.url.toString().startsWith(central)) {
+            repo.url = mirror
+        }
+    }
+}
 
 beforeSettings { settings ->
     // Declaring any plugin repository drops Gradle's implicit default (the
@@ -10,18 +24,16 @@ beforeSettings { settings ->
         maven { url = mirror }
         gradlePluginPortal()
     }
-    // Added at settings level, not per project: Flutter's Gradle build
-    // prefers settings repositories and rejects project-level ones.
+    redirectCentral(settings.pluginManagement.repositories)
     settings.dependencyResolutionManagement.repositories {
         maven { url = mirror }
     }
+    redirectCentral(settings.dependencyResolutionManagement.repositories)
 }
 
 // Plugins such as flutter_timezone declare mavenCentral() in their own
-// buildscript block; put the mirror first there too. (Project-level
-// `repositories` are left alone: Flutter's build rejects those.)
+// buildscript and project blocks; redirect those too.
 allprojects {
-    buildscript.repositories {
-        maven { url = mirror }
-    }
+    redirectCentral(buildscript.repositories)
+    redirectCentral(repositories)
 }
