@@ -33,6 +33,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final gateway = ref.read(notificationGatewayProvider);
     await gateway.init();
     await gateway.requestPermissions();
+    ref.invalidate(reminderHealthProvider);
     await ref.read(remindersRefresherProvider)(l10n);
   }
 
@@ -80,6 +81,7 @@ class _TodayList extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 96),
       children: [
+        const _ReminderSetupCard(),
         if (entries.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 32),
@@ -285,6 +287,55 @@ class _DoseCard extends ConsumerWidget {
             child: Text(l10n.ok),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Shown only when reminders cannot be delivered: one plain sentence per
+/// missing permission and one button (spec 7.3, gentle onboarding).
+class _ReminderSetupCard extends ConsumerWidget {
+  const _ReminderSetupCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final health = ref.watch(reminderHealthProvider).value;
+    if (health == null || (health.notifications && health.exactAlarms)) {
+      return const SizedBox.shrink();
+    }
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Card(
+      key: const Key('reminderSetupCard'),
+      color: theme.colorScheme.errorContainer,
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.setupTitle, style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            if (!health.notifications)
+              Text(l10n.setupNotifications, style: theme.textTheme.bodyLarge),
+            if (!health.exactAlarms)
+              Text(l10n.setupAlarms, style: theme.textTheme.bodyLarge),
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const Key('setupButton'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+              ),
+              onPressed: () async {
+                await ref
+                    .read(notificationGatewayProvider)
+                    .requestPermissions();
+                ref.invalidate(reminderHealthProvider);
+              },
+              child: Text(l10n.setupButton),
+            ),
+          ],
+        ),
       ),
     );
   }

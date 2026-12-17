@@ -184,5 +184,21 @@
   "reminderFollowUpTitle": "Not recorded yet",
   "@reminderFollowUpTitle": {
     "description": "Title of a follow-up reminder. Never suggests taking another dose."
+  },
+  "setupTitle": "Reminders can’t reach you",
+  "@setupTitle": {
+    "description": "Card title when notification or alarm permission is missing."
+  },
+  "setupNotifications": "Allow notifications so Dose Companion can remind you when it’s time.",
+  "@setupNotifications": {
+    "description": "Explains why notification permission is needed."
+  },
+  "setupAlarms": "Allow alarms so reminders arrive exactly on time.",
+  "@setupAlarms": {
+    "description": "Explains why exact alarm permission is needed."
+  },
+  "setupButton": "Turn on reminders",
+  "@setupButton": {
+    "description": "Button that asks for the missing permission."
   }
 }
