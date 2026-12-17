@@ -97,5 +97,7 @@
   "helpedMedications": "Médicaments",
   "helpedStop": "Arrêter",
   "helpedStopTitle": "Arrêter {item} ?",
-  "helpedStopBody": "Les rappels s’arrêtent sur le téléphone de {name} à sa prochaine mise à jour. Les prises passées restent dans l’historique."
+  "helpedStopBody": "Les rappels s’arrêtent sur le téléphone de {name} à sa prochaine mise à jour. Les prises passées restent dans l’historique.",
+  "changeTimes": "Changer les heures",
+  "stopMineBody": "Les rappels s’arrêtent maintenant. Les prises passées restent dans l’historique."
 }

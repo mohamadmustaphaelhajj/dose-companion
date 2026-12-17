@@ -196,4 +196,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('historyEmpty')), findsOneWidget);
   });
+
+  Finder keyStarting(String prefix) => find.byWidgetPredicate(
+    (w) =>
+        w.key is ValueKey<String> &&
+        (w.key! as ValueKey<String>).value.startsWith(prefix),
+  );
+
+  testWidgets('change times and stop from My medications', (tester) async {
+    await pump(tester);
+    await addMedication(tester, 'Fictionol');
+    await tester.tap(find.byKey(const Key('medicationsButton')));
+    await tester.pumpAndSettle();
+    expect(find.text('Fictionol'), findsOneWidget);
+    expect(find.text('8:00 AM'), findsOneWidget);
+
+    await tester.tap(keyStarting('changeTimes-'));
+    await tester.pumpAndSettle();
+    final name = tester.widget<TextField>(
+      find.descendant(
+        of: find.byKey(const Key('nameField')),
+        matching: find.byType(TextField),
+      ),
+    );
+    expect(name.enabled, isFalse);
+    // Add 8:00 PM (the picker's default) and drop 8:00 AM.
+    await tester.tap(find.byKey(const Key('addTimeButton')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove 8:00 AM'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('saveButton')));
+    await tester.pumpAndSettle();
+    expect(find.text('8:00 PM'), findsOneWidget);
+    expect(find.text('8:00 AM'), findsNothing);
+    expect(notifications.scheduled.first.$1.at, DateTime.utc(2026, 12, 17, 1));
+
+    await tester.tap(keyStarting('stopMine-'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('dialogConfirm')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('medsEmpty')), findsOneWidget);
+    expect(notifications.scheduled, isEmpty);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('todayEmpty')), findsOneWidget);
+  });
 }

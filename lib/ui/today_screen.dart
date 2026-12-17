@@ -9,6 +9,7 @@ import '../reminders/reminder_text.dart';
 import 'add_item_screen.dart';
 import 'family_screen.dart';
 import 'history_screen.dart';
+import 'medications_screen.dart';
 import 'language_sheet.dart';
 
 /// Today's doses in time order (spec 6.5), with large Taken buttons.
@@ -82,6 +83,16 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
             icon: const Icon(Icons.history),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const HistoryScreen()),
+            ),
+          ),
+          IconButton(
+            key: const Key('medicationsButton'),
+            tooltip: l10n.helpedMedications,
+            icon: const Icon(Icons.medication_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const MedicationsScreen(),
+              ),
             ),
           ),
           IconButton(

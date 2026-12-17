@@ -121,6 +121,20 @@ class DoseJournal {
     return last;
   }
 
+  /// Whether anything was recorded for [itemId] at or after [since].
+  Future<bool> hasEventsSince(String itemId, DateTime since) async {
+    final row =
+        await (_db.select(_db.doseEvents)
+              ..where(
+                (e) =>
+                    e.itemId.equals(itemId) &
+                    e.occurredAt.isBiggerOrEqualValue(since),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
   /// Event ids waiting to be uploaded.
   Future<List<String>> pendingUpload() async =>
       (await _db.select(_db.outbox).get()).map((r) => r.eventId).toList();

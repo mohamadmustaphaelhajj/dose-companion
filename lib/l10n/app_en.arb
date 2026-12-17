@@ -446,5 +446,13 @@
         "type": "String"
       }
     }
+  },
+  "changeTimes": "Change times",
+  "@changeTimes": {
+    "description": "Patient manages own medications: changeTimes"
+  },
+  "stopMineBody": "Reminders for it stop now. Past doses stay in the history.",
+  "@stopMineBody": {
+    "description": "Patient manages own medications: stopMineBody"
   }
 }
