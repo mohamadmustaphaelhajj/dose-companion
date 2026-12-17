@@ -217,6 +217,64 @@ void main() {
       expect(find.text('Due'), findsOneWidget);
     });
 
+    testWidgets('the past week, newest first, with what was recorded', (
+      tester,
+    ) async {
+      remote.helpedCircles.add(circle);
+      remote.snapshots[circle] = snapshot(
+        events: [
+          {
+            'id': 'e-dec15',
+            'slot_key': '$itemId|v1|2026-12-15|08:00|0',
+            'item_id': itemId,
+            'type': 'taken',
+            'occurred_at': '2026-12-15T13:04:00Z',
+            'recorded_at': '2026-12-15T13:04:00Z',
+            'device_id': 'mom-phone',
+            'created_by': 'mom',
+            'evidence_level': 'self_reported',
+          },
+        ],
+      );
+      await openFamily(tester);
+      await tester.tap(find.byKey(Key('helped-$circle')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('helpedHistory')));
+      await tester.pumpAndSettle();
+      expect(find.text('History · Mom'), findsOneWidget);
+      // Newest day first: yesterday's morning dose was taken.
+      expect(find.text('Tuesday, December 15, 2026'), findsOneWidget);
+      final first = find.byKey(Key('past-$itemId|v1|2026-12-15|08:00|0'));
+      expect(
+        find.descendant(of: first, matching: find.textContaining('Taken at')),
+        findsOneWidget,
+      );
+      final evening = find.byKey(Key('past-$itemId|v1|2026-12-15|20:00|0'));
+      expect(
+        find.descendant(of: evening, matching: find.text('Missed')),
+        findsOneWidget,
+      );
+      // Today is not part of history.
+      expect(find.text('Wednesday, December 16, 2026'), findsNothing);
+    });
+
+    testWidgets('history offline says so and can retry', (tester) async {
+      remote.helpedCircles.add(circle);
+      remote.snapshots[circle] = snapshot();
+      await openFamily(tester);
+      await tester.tap(find.byKey(Key('helped-$circle')));
+      await tester.pumpAndSettle();
+      remote.offline = Exception('no network');
+      await tester.tap(find.byKey(const Key('helpedHistory')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('historyOffline')), findsOneWidget);
+      remote.offline = null;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('historyOffline')), findsNothing);
+      expect(find.text('Tuesday, December 15, 2026'), findsOneWidget);
+    });
+
     testWidgets('a wrong or expired code says so and stays', (tester) async {
       remote.joinable['EXPD2345'] = 'error:code_expired';
       await openFamily(tester);
