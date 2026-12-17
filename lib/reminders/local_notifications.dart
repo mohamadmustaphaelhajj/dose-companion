@@ -90,6 +90,13 @@ class LocalNotificationsGateway implements NotificationGateway {
   /// Returns whether notifications are allowed.
   @override
   Future<bool> requestPermissions() async {
+    final allowed = await requestNotifications();
+    if (!Platform.isIOS) await requestExactAlarms();
+    return allowed;
+  }
+
+  @override
+  Future<bool> requestNotifications() async {
     if (Platform.isIOS) {
       final ios = _plugin
           .resolvePlatformSpecificImplementation<
@@ -102,13 +109,15 @@ class LocalNotificationsGateway implements NotificationGateway {
           ) ??
           false;
     }
+    return await _android?.requestNotificationsPermission() ?? false;
+  }
+
+  @override
+  Future<bool> requestExactAlarms() async {
     final android = _android;
-    if (android == null) return false;
-    final allowed = await android.requestNotificationsPermission() ?? false;
-    if (await android.canScheduleExactNotifications() == false) {
-      await android.requestExactAlarmsPermission();
-    }
-    return allowed;
+    if (android == null) return true;
+    if (await android.canScheduleExactNotifications() == true) return true;
+    return await android.requestExactAlarmsPermission() ?? false;
   }
 
   @override

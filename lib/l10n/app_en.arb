@@ -454,5 +454,65 @@
   "stopMineBody": "Reminders for it stop now. Past doses stay in the history.",
   "@stopMineBody": {
     "description": "Patient manages own medications: stopMineBody"
+  },
+  "onboardWelcome": "Dose Companion reminds you when it’s time for your medicines, and lets your family help.",
+  "@onboardWelcome": {
+    "description": "First-launch welcome line"
+  },
+  "onboardContinue": "Continue",
+  "@onboardContinue": {
+    "description": "Button to the next first-launch step"
+  },
+  "onboardBack": "Back",
+  "@onboardBack": {
+    "description": "Button to the previous first-launch step"
+  },
+  "onboardRoleTitle": "Who uses this phone?",
+  "@onboardRoleTitle": {
+    "description": "First-launch question: patient or family member"
+  },
+  "onboardRolePatient": "I take medicines",
+  "@onboardRolePatient": {
+    "description": "Choice: this phone belongs to the patient"
+  },
+  "onboardRolePatientHint": "Reminders will ring on this phone.",
+  "@onboardRolePatientHint": {
+    "description": "Explains the patient choice"
+  },
+  "onboardRoleHelper": "I help a family member",
+  "@onboardRoleHelper": {
+    "description": "Choice: this phone belongs to a caregiver"
+  },
+  "onboardRoleHelperHint": "You’ll need the code shown on their phone.",
+  "@onboardRoleHelperHint": {
+    "description": "Explains the caregiver choice"
+  },
+  "onboardNotificationsTitle": "Allow reminders",
+  "@onboardNotificationsTitle": {
+    "description": "Notification permission step title"
+  },
+  "onboardNotificationsBody": "To remind you when it’s time, Dose Companion needs to show notifications. Your phone will ask you next.",
+  "@onboardNotificationsBody": {
+    "description": "Why notifications are needed"
+  },
+  "onboardAlarmsTitle": "Allow alarms",
+  "@onboardAlarmsTitle": {
+    "description": "Exact alarm permission step title"
+  },
+  "onboardAlarmsBody": "So reminders ring exactly on time, Dose Companion needs to set alarms. A settings page will open: turn it on for Dose Companion, then come back.",
+  "@onboardAlarmsBody": {
+    "description": "Why exact alarms are needed"
+  },
+  "onboardAllow": "Allow",
+  "@onboardAllow": {
+    "description": "Grant the permission on this step"
+  },
+  "onboardNotNow": "Not now",
+  "@onboardNotNow": {
+    "description": "Skip this permission for now"
+  },
+  "helpingUseReminders": "I also take medicines on this phone",
+  "@helpingUseReminders": {
+    "description": "Caregiver home: switch this phone to patient reminders"
   }
 }

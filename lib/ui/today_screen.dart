@@ -54,8 +54,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
     _startReminders(AppLocalizations.of(context));
   }
 
-  /// Sets up notifications, asks for permission once, and schedules
-  /// reminders on every app start (iOS re-fill, spec 7.3).
+  /// Sets up notifications and schedules reminders on every app start (iOS
+  /// re-fill, spec 7.3). Permissions are asked during first-launch setup or
+  /// from the setup card, never by surprise here.
   Future<void> _startReminders(AppLocalizations l10n) async {
     final gateway = ref.read(notificationGatewayProvider);
     await gateway.init(
@@ -63,7 +64,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
       onAction: (action, slotKeys) =>
           handleReminderAction(ref, l10n, action, slotKeys),
     );
-    await gateway.requestPermissions();
     ref.invalidate(reminderHealthProvider);
     await ref.read(remindersRefresherProvider)(l10n);
     await syncNow(ref, l10n);

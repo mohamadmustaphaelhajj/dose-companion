@@ -45,13 +45,15 @@ void main() {
     await pump(tester);
     expect(find.byKey(const Key('todayEmpty')), findsOneWidget);
     expect(notifications.initialized, isTrue);
-    expect(notifications.permissionAsked, 1);
+    // Permissions are asked in first-launch setup, never by Today itself.
+    expect(notifications.permissionAsked, 0);
+    expect(notifications.notificationsAsked, 0);
     expect(notifications.scheduled, isEmpty);
   });
 
   testWidgets('setup card appears when reminders are blocked', (tester) async {
     final fake = FakeNotifications()
-      ..grantOnAsk = (notifications: false, exactAlarms: false);
+      ..current = (notifications: false, exactAlarms: false);
     await pump(tester, fake: fake);
     expect(find.byKey(const Key('reminderSetupCard')), findsOneWidget);
     expect(find.textContaining('Allow notifications'), findsOneWidget);
@@ -60,7 +62,7 @@ void main() {
     await tester.tap(find.byKey(const Key('setupButton')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('reminderSetupCard')), findsNothing);
-    expect(fake.permissionAsked, 2);
+    expect(fake.permissionAsked, 1);
   });
 
   testWidgets('no setup card when reminders work', (tester) async {
@@ -85,7 +87,7 @@ void main() {
   ) async {
     final fake = FakeNotifications()
       ..battery = false
-      ..grantOnAsk = (notifications: false, exactAlarms: true);
+      ..current = (notifications: false, exactAlarms: true);
     await pump(tester, fake: fake);
     expect(find.byKey(const Key('reminderSetupCard')), findsOneWidget);
     expect(find.byKey(const Key('batteryCard')), findsNothing);
