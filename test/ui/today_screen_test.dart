@@ -66,6 +66,39 @@ void main() {
   testWidgets('no setup card when reminders work', (tester) async {
     await pump(tester);
     expect(find.byKey(const Key('reminderSetupCard')), findsNothing);
+    expect(find.byKey(const Key('batteryCard')), findsNothing);
+  });
+
+  testWidgets('battery card asks once reminders work', (tester) async {
+    final fake = FakeNotifications()..battery = false;
+    await pump(tester, fake: fake);
+    expect(find.byKey(const Key('batteryCard')), findsOneWidget);
+    expect(find.text('Keep reminders on time'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('batteryButton')));
+    await tester.pumpAndSettle();
+    expect(fake.batteryAsked, 1);
+    expect(find.byKey(const Key('batteryCard')), findsNothing);
+  });
+
+  testWidgets('battery card waits until notifications are allowed', (
+    tester,
+  ) async {
+    final fake = FakeNotifications()
+      ..battery = false
+      ..grantOnAsk = (notifications: false, exactAlarms: true);
+    await pump(tester, fake: fake);
+    expect(find.byKey(const Key('reminderSetupCard')), findsOneWidget);
+    expect(find.byKey(const Key('batteryCard')), findsNothing);
+  });
+
+  testWidgets('returning to the app re-checks battery state', (tester) async {
+    final fake = FakeNotifications()..battery = false;
+    await pump(tester, fake: fake);
+    fake.battery = true; // changed in system settings
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('batteryCard')), findsNothing);
   });
 
   testWidgets('a name is required', (tester) async {

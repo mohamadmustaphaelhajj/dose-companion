@@ -48,6 +48,13 @@ abstract interface class NotificationGateway {
 
   /// Current permission state, checked without prompting.
   Future<ReminderHealth> health();
+
+  /// False when Android battery saving may delay reminders (spec 7.3).
+  /// Always true on iOS.
+  Future<bool> batteryUnrestricted();
+
+  /// Asks Android to let the app run in the background.
+  Future<void> requestBatteryUnrestricted();
   Future<void> cancelAll();
   Future<void> schedule(PlannedReminder reminder, ReminderText text);
 }

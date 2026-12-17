@@ -1,5 +1,7 @@
 import 'dart:io' show Platform;
 
+import 'package:flutter/services.dart' show MethodChannel;
+
 import 'package:domain/domain.dart' show PlannedReminder, Zones;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -125,6 +127,21 @@ class LocalNotificationsGateway implements NotificationGateway {
       notifications: await android.areNotificationsEnabled() ?? false,
       exactAlarms: await android.canScheduleExactNotifications() ?? false,
     );
+  }
+
+  static const _battery = MethodChannel('dose_companion/battery');
+
+  @override
+  Future<bool> batteryUnrestricted() async {
+    if (!Platform.isAndroid) return true;
+    return await _battery.invokeMethod<bool>('isUnrestricted') ?? true;
+  }
+
+  @override
+  Future<void> requestBatteryUnrestricted() async {
+    if (Platform.isAndroid) {
+      await _battery.invokeMethod<void>('requestUnrestricted');
+    }
   }
 
   @override

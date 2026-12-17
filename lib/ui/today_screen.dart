@@ -39,6 +39,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed || !mounted) return;
+    ref.invalidate(reminderHealthProvider);
+    ref.invalidate(batteryUnrestrictedProvider);
     afterChange(ref, AppLocalizations.of(context));
   }
 
@@ -117,6 +119,7 @@ class _TodayList extends ConsumerWidget {
       padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 96),
       children: [
         const _ReminderSetupCard(),
+        const _BatteryCard(),
         if (entries.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 32),
@@ -368,6 +371,58 @@ class _ReminderSetupCard extends ConsumerWidget {
                 ref.invalidate(reminderHealthProvider);
               },
               child: Text(l10n.setupButton),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Gentle battery guidance (spec 7.3), shown only once notifications and
+/// alarms work: battery saving can delay reminders on many Android phones.
+class _BatteryCard extends ConsumerWidget {
+  const _BatteryCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final health = ref.watch(reminderHealthProvider).value;
+    final unrestricted = ref.watch(batteryUnrestrictedProvider).value;
+    if (health == null ||
+        !health.notifications ||
+        !health.exactAlarms ||
+        unrestricted != false) {
+      return const SizedBox.shrink();
+    }
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Card(
+      key: const Key('batteryCard'),
+      color: theme.colorScheme.secondaryContainer,
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.batteryTitle, style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(l10n.batteryBody, style: theme.textTheme.bodyLarge),
+            const SizedBox(height: 8),
+            Text(l10n.batteryPhoneSettings, style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const Key('batteryButton'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+              ),
+              onPressed: () async {
+                await ref
+                    .read(notificationGatewayProvider)
+                    .requestBatteryUnrestricted();
+                ref.invalidate(batteryUnrestrictedProvider);
+              },
+              child: Text(l10n.batteryButton),
             ),
           ],
         ),

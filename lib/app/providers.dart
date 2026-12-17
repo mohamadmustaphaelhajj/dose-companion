@@ -97,6 +97,11 @@ final reminderHealthProvider = FutureProvider<ReminderHealth>(
   (ref) => ref.watch(notificationGatewayProvider).health(),
 );
 
+/// Whether battery saving leaves reminders alone. Re-checked on resume.
+final batteryUnrestrictedProvider = FutureProvider<bool>(
+  (ref) => ref.watch(notificationGatewayProvider).batteryUnrestricted(),
+);
+
 /// The last 14 days, newest first.
 final historyProvider = FutureProvider((ref) {
   return ref.watch(todayServiceProvider).history(ref.watch(clockProvider)());

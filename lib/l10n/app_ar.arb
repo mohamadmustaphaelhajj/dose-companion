@@ -48,5 +48,9 @@
   "historyEmpty": "لا توجد جرعات سابقة بعد.",
   "statusNotRecorded": "لم يُسجَّل",
   "reminderSnooze": "ذكّرني بعد 10 دقائق",
-  "reminderUnsure": "لست متأكدًا"
+  "reminderUnsure": "لست متأكدًا",
+  "batteryTitle": "تذكيرات في وقتها",
+  "batteryBody": "قد يوقف هذا الهاتف تطبيق Dose Companion مؤقتًا لتوفير البطارية، مما قد يؤخر التذكيرات. اسمح له بالعمل في الخلفية.",
+  "batteryPhoneSettings": "لبعض الهواتف إعدادات بطارية خاصة بها أيضًا. إذا استمر تأخر التذكيرات، فابحث فيها عن Dose Companion واختر «بلا قيود».",
+  "batteryButton": "السماح"
 }

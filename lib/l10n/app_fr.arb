@@ -48,5 +48,9 @@
   "historyEmpty": "Aucune dose passée pour l’instant.",
   "statusNotRecorded": "Non enregistré",
   "reminderSnooze": "Rappel dans 10 min",
-  "reminderUnsure": "Je ne suis pas sûr(e)"
+  "reminderUnsure": "Je ne suis pas sûr(e)",
+  "batteryTitle": "Des rappels à l’heure",
+  "batteryBody": "Ce téléphone peut mettre Dose Companion en pause pour économiser la batterie, ce qui peut retarder les rappels. Autorisez-le à fonctionner en arrière-plan.",
+  "batteryPhoneSettings": "Certains téléphones ont aussi leurs propres réglages de batterie. Si les rappels arrivent encore en retard, cherchez-y Dose Companion et choisissez « Aucune restriction ».",
+  "batteryButton": "Autoriser"
 }
