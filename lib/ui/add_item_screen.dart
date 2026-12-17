@@ -5,13 +5,18 @@ import 'package:material_ui/material_ui.dart';
 import '../app/family.dart' show OfflineException;
 import '../app/providers.dart';
 import '../data/local/care_repository.dart';
+import '../data/local/database.dart' show ItemRow;
 import '../l10n/generated/app_localizations.dart';
 import 'today_screen.dart' show formatLocalTime;
 
 /// Manual entry: a name, an optional strength, and daily reminder times.
 /// Label scanning and other patterns come later (spec 8, 6.2).
 class AddItemScreen extends ConsumerStatefulWidget {
-  const AddItemScreen({super.key, this.onSave});
+  const AddItemScreen({super.key, this.onSave, this.editing});
+
+  /// Changing the times of an existing medication on this phone. Name and
+  /// strength are shown but not editable here.
+  final (ItemRow, List<LocalTime>)? editing;
 
   /// Saves somewhere other than this phone (a family member adding for a
   /// parent). Null saves locally for this phone's patient.
@@ -25,7 +30,21 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _strength = TextEditingController();
-  final List<LocalTime> _times = [const LocalTime(8, 0)];
+  late final List<LocalTime> _times = [
+    ...?widget.editing?.$2,
+    if (widget.editing == null) const LocalTime(8, 0),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final editing = widget.editing;
+    if (editing != null) {
+      _name.text = editing.$1.displayName;
+      _strength.text = editing.$1.strengthText ?? '';
+    }
+  }
+
   String? _timesError;
   bool _saving = false;
 
@@ -41,7 +60,11 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.addMedication)),
+      appBar: AppBar(
+        title: Text(
+          widget.editing == null ? l10n.addMedication : l10n.changeTimes,
+        ),
+      ),
       body: Form(
         key: _form,
         child: ListView(
@@ -50,6 +73,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
             TextFormField(
               key: const Key('nameField'),
               controller: _name,
+              enabled: widget.editing == null,
               textCapitalization: TextCapitalization.words,
               maxLength: 120,
               decoration: InputDecoration(labelText: l10n.nameLabel),
@@ -59,6 +83,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
             TextFormField(
               key: const Key('strengthField'),
               controller: _strength,
+              enabled: widget.editing == null,
               maxLength: 80,
               decoration: InputDecoration(
                 labelText: l10n.strengthLabel,
@@ -151,6 +176,19 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
       strengthText: _strength.text,
       times: List.of(_times),
     );
+    final editing = widget.editing;
+    if (editing != null) {
+      try {
+        await ref
+            .read(todayServiceProvider)
+            .changeTimes(editing.$1.id, item.times, ref.read(clockProvider)());
+        await afterChange(ref, l10n);
+        if (mounted) Navigator.of(context).pop();
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+      return;
+    }
     final onSave = widget.onSave;
     if (onSave != null) {
       final messenger = ScaffoldMessenger.of(context);

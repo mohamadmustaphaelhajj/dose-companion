@@ -200,4 +200,56 @@ void main() {
       DoseStatus.missed,
     ]);
   });
+
+  test('medications lists active items by name with current times', () async {
+    await addFictionol();
+    await repo.addItem(
+      const NewItem(displayName: 'Abcol', times: [LocalTime(9, 0)]),
+      patient: patient,
+      now: toronto(6),
+    );
+    var meds = await service.medications(toronto(7));
+    expect(meds.map((m) => m.$1.displayName), ['Abcol', 'Fictionol']);
+    expect(meds.last.$2, const [LocalTime(8, 0), LocalTime(20, 0)]);
+    await service.stop(meds.first.$1.id, toronto(7));
+    meds = await service.medications(toronto(7, 1));
+    expect(meds.map((m) => m.$1.displayName), ['Fictionol']);
+  });
+
+  test('changing times before any dose today applies now', () async {
+    await addFictionol();
+    final id = (await service.medications(toronto(7))).single.$1.id;
+    final from = await service.changeTimes(id, const [
+      LocalTime(9, 0),
+    ], toronto(7));
+    expect(from, toronto(7));
+    final entries = await service.entries(toronto(7, 1));
+    expect(entries.map((e) => e.slot.time), const [LocalTime(9, 0)]);
+    final meds = await service.medications(toronto(7, 1));
+    expect(meds.single.$2, const [LocalTime(9, 0)]);
+  });
+
+  test('after a dose today, new times start tomorrow', () async {
+    await addFictionol();
+    final morning = (await service.entries(toronto(8, 3))).first;
+    await service.recordTaken(morning, toronto(8, 3));
+    final from = await service.changeTimes(morning.slot.itemId, const [
+      LocalTime(10, 0),
+      LocalTime(22, 0),
+    ], toronto(9));
+    // Midnight Dec 17 Toronto.
+    expect(from, DateTime.utc(2026, 12, 17, 5));
+    // Today keeps the old times, so the morning dose shows once.
+    final today = await service.entries(toronto(9, 1));
+    expect(today.map((e) => e.slot.time), const [
+      LocalTime(8, 0),
+      LocalTime(20, 0),
+    ]);
+    expect(today.first.state.status, DoseStatus.taken);
+    final tomorrow = await service.entries(DateTime.utc(2026, 12, 17, 12));
+    expect(tomorrow.map((e) => e.slot.time), const [
+      LocalTime(10, 0),
+      LocalTime(22, 0),
+    ]);
+  });
 }

@@ -156,6 +156,45 @@ class TodayService {
     return result;
   }
 
+  /// Medications in use, by name, with their current times.
+  Future<List<(ItemRow, List<LocalTime>)>> medications(DateTime now) async {
+    final planned = await _repo.plannedItems();
+    final rows = await _repo.itemRows();
+    final result = <(ItemRow, List<LocalTime>)>[];
+    for (final item in planned) {
+      final row = rows[item.itemId]!;
+      if (row.archivedAt != null) continue;
+      result.add((row, item.versions.last.times));
+    }
+    result.sort((a, b) => a.$1.displayName.compareTo(b.$1.displayName));
+    return result;
+  }
+
+  /// New daily times. They apply now, unless a dose of this item was already
+  /// recorded today: then from tomorrow, so today's dose can't show up twice
+  /// under a new time. Returns when the change starts.
+  Future<DateTime> changeTimes(
+    String itemId,
+    List<LocalTime> times,
+    DateTime now,
+  ) async {
+    final item = (await _repo.plannedItems()).firstWhere(
+      (p) => p.itemId == itemId,
+    );
+    final zone = item.versions.last.timeZone;
+    final today = Zones.dateOf(now, zone);
+    final midnight = Zones.instantOf(today, const LocalTime(0, 0), zone);
+    final from = await _journal.hasEventsSince(itemId, midnight)
+        ? Zones.instantOf(today.addDays(1), const LocalTime(0, 0), zone)
+        : now.toUtc();
+    await _repo.changeTimes(itemId, times, from);
+    return from;
+  }
+
+  /// Stops a medication from now; its history stays.
+  Future<void> stop(String itemId, DateTime now) =>
+      _repo.archiveItem(itemId, now);
+
   /// The dose behind a reminder's slot key, or null when the item or slot no
   /// longer exists (for example after a schedule edit).
   Future<TodayEntry?> entryFor(String slotKey, DateTime now) async {

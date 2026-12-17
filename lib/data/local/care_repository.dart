@@ -205,6 +205,30 @@ class CareRepository {
     return itemId;
   }
 
+  /// Adds a schedule version with new daily times, in effect from
+  /// [effectiveFrom]. Earlier doses keep the version they came from.
+  Future<void> changeTimes(
+    String itemId,
+    List<LocalTime> times,
+    DateTime effectiveFrom,
+  ) async {
+    final versions =
+        await (_db.select(_db.schedules)
+              ..where((s) => s.itemId.equals(itemId))
+              ..orderBy([(s) => OrderingTerm.desc(s.version)]))
+            .get();
+    final latest = versions.first;
+    final schedule = Schedule(
+      itemId: itemId,
+      version: latest.version + 1,
+      pattern: SchedulePattern.dailyTimes,
+      timeZone: latest.timeZone,
+      effectiveFrom: effectiveFrom.toUtc(),
+      times: times,
+    );
+    await _db.into(_db.schedules).insert(_scheduleRow(schedule));
+  }
+
   /// Archives an item: no new slots from [now]; history stays (spec 6.6).
   Future<void> archiveItem(String itemId, DateTime now) =>
       (_db.update(_db.items)..where((i) => i.id.equals(itemId))).write(

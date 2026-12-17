@@ -91,6 +91,7 @@ Future<void> handleReminderAction(
 Future<void> afterChange(WidgetRef ref, AppLocalizations l10n) async {
   ref.invalidate(todayProvider);
   ref.invalidate(historyProvider);
+  ref.invalidate(medicationsProvider);
   await ref.read(remindersRefresherProvider)(l10n);
   unawaited(syncNow(ref, l10n));
 }
@@ -201,4 +202,10 @@ final caregiverServiceProvider = Provider<CaregiverService>(
 final helpedProvider = FutureProvider<List<HelpedPerson>>(
   (ref) =>
       ref.watch(caregiverServiceProvider).helped(ref.read(clockProvider)()),
+);
+
+/// This phone's medications in use. Invalidate after changes.
+final medicationsProvider = FutureProvider(
+  (ref) =>
+      ref.watch(todayServiceProvider).medications(ref.read(clockProvider)()),
 );
