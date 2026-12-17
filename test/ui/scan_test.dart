@@ -100,6 +100,58 @@ void main() {
     expect(row.din, '02345678');
   });
 
+  testWidgets('only the confirmed fields are kept from a label', (
+    tester,
+  ) async {
+    // Spec 18.1 and Phase 2: no raw label text, names, addresses, Rx
+    // numbers or pharmacy details stay on the phone after saving.
+    scanner = FakeLabelScanner('''
+PHARMACIE EXEMPLE 123 RUE FICTIVE
+PATIENT: JANE EXAMPLE
+Rx 7654321   DIN 02345678   DR. A. PLACEHOLDER
+FICTIONOL 2.5 MG TABLET
+TAKE 1 TABLET TWICE DAILY
+''');
+    await openAdd(tester);
+    await scan(tester);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('saveButton')),
+      200,
+      scrollable: formScrollable(),
+    );
+    await tester.tap(find.byKey(const Key('saveButton')));
+    await tester.pumpAndSettle();
+    expect(await CareRepository(db).itemRows(), hasLength(1));
+
+    final stored = StringBuffer();
+    final tables = await db
+        .customSelect(
+          "SELECT name FROM sqlite_master WHERE type = 'table' "
+          "AND name NOT LIKE 'sqlite_%'",
+        )
+        .get();
+    for (final t in tables) {
+      final name = t.read<String>('name');
+      for (final row in await db.customSelect('SELECT * FROM "$name"').get()) {
+        stored.writeln(row.data.values.join('|'));
+      }
+    }
+    final everything = stored.toString().toUpperCase();
+    expect(everything, contains('FICTIONOL'));
+    for (final kept in [
+      'PHARMACIE',
+      'RUE FICTIVE',
+      // "patient" itself is a stored role, so check the name instead.
+      'JANE',
+      '7654321',
+      'PLACEHOLDER',
+    ]) {
+      expect(everything, isNot(contains(kept)), reason: kept);
+    }
+  });
+
   testWidgets('unclear directions leave the times to the person', (
     tester,
   ) async {
