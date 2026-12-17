@@ -90,10 +90,14 @@ void main() {
   Future<void> highlight(
     WidgetTester tester, {
     Offset by = const Offset(150, 40),
+    bool read = true,
   }) async {
     final photo = find.byKey(const Key('highlightArea'));
     await tester.dragFrom(tester.getTopLeft(photo) + const Offset(20, 20), by);
     await tester.pumpAndSettle();
+    if (read && find.byKey(const Key('areaRead')).evaluate().isNotEmpty) {
+      await tapKey(tester, 'areaRead');
+    }
   }
 
   Future<void> confirm(WidgetTester tester, [String? corrected]) async {
@@ -291,5 +295,45 @@ void main() {
     await startMarking(tester);
     await tapKey(tester, 'markTakePhoto');
     expect(find.byKey(const Key('readFailure')), findsOneWidget);
+  });
+
+  testWidgets('a magnifier shows while dragging; reading waits for the '
+      'button; corners can be adjusted first', (tester) async {
+    scanner
+      ..photos.add(_photo())
+      ..areaTexts.add('Fictionol');
+    await openAdd(tester);
+    await startMarking(tester);
+    await tapKey(tester, 'markTakePhoto');
+    final photo = find.byKey(const Key('highlightArea'));
+    final gesture = await tester.startGesture(
+      tester.getTopLeft(photo) + const Offset(20, 150),
+    );
+    await gesture.moveBy(const Offset(60, 10));
+    await gesture.moveBy(const Offset(60, 10));
+    await tester.pump();
+    expect(find.byKey(const Key('loupe')), findsOneWidget);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('loupe')), findsNothing);
+    expect(scanner.areasRead, isEmpty);
+    expect(find.byKey(const Key('areaRead')), findsOneWidget);
+
+    // Widen the box by dragging its bottom-right handle.
+    final handle = find.byKey(const Key('handle-2'));
+    final before = tester.getRect(find.byKey(const Key('highlightBox')));
+    expect(handle, findsOneWidget);
+    await tester.drag(handle, const Offset(60, 30));
+    await tester.pumpAndSettle();
+    final after = tester.getRect(find.byKey(const Key('highlightBox')));
+    expect(after.topLeft, before.topLeft);
+    expect(after.width - before.width, closeTo(60, 1));
+    expect(after.height - before.height, closeTo(30, 1));
+    await tapKey(tester, 'areaRead');
+    final area = scanner.areasRead.single;
+    final scale = tester.getSize(photo).width / 400;
+    expect(area.width, closeTo(after.width / scale, 1));
+    expect(area.height, closeTo(after.height / scale, 1));
+    expect(areaText(tester), 'Fictionol');
   });
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:domain/domain.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/generated/app_localizations.dart';
@@ -115,6 +116,80 @@ class _HighlightScreenState extends State<HighlightScreen> {
     });
   }
 
+  /// Size of a corner handle's touch area, in screen points.
+  static const _handle = 48.0;
+  static const _loupeSize = 120.0;
+  static const _loupeGap = 90.0;
+
+  /// The finger's place on the photo while dragging, for the magnifier.
+  Offset? _finger;
+
+  /// The corner being dragged (0 top-left, 1 top-right, 2 bottom-right,
+  /// 3 bottom-left).
+  int? _corner;
+
+  static List<Offset> _corners(Rect r) => [
+    r.topLeft,
+    r.topRight,
+    r.bottomRight,
+    r.bottomLeft,
+  ];
+
+  void _moveCorner(int i, Offset delta, double scale) {
+    final area = _area;
+    if (area == null) return;
+    final corners = _corners(area);
+    final moved = corners[i] + delta;
+    final point = Offset(
+      moved.dx.clamp(0, _size.width),
+      moved.dy.clamp(0, _size.height),
+    );
+    setState(() {
+      _area = Rect.fromPoints(point, corners[(i + 2) % 4]);
+      // Keep the same corner under the finger after the box is re-ordered.
+      _corner = _corners(_area!).indexWhere((c) => c == point);
+      _finger = point * scale;
+      _read = null;
+      _text.clear();
+    });
+  }
+
+  void _dragEnded() => setState(() {
+    _finger = null;
+    _corner = null;
+    final area = _area;
+    if (area != null && (area.width < _minSide || area.height < _minSide)) {
+      _area = null;
+    }
+  });
+
+  /// Shown above the finger, or beside it near the top of the photo.
+  Widget _loupe(Offset finger, double width) {
+    var center = finger - const Offset(0, _loupeGap);
+    if (center.dy < _loupeSize / 2) {
+      final side = finger.dx > width / 2 ? -_loupeGap : _loupeGap;
+      center = finger + Offset(side, 0);
+    }
+    return Positioned(
+      left: center.dx - _loupeSize / 2,
+      top: center.dy - _loupeSize / 2,
+      child: IgnorePointer(
+        child: RawMagnifier(
+          key: const Key('loupe'),
+          size: const Size.square(_loupeSize),
+          magnificationScale: 2,
+          focalPointOffset: finger - center,
+          decoration: const MagnifierDecoration(
+            shape: CircleBorder(
+              side: BorderSide(color: Colors.white, width: 3),
+            ),
+            shadows: [BoxShadow(blurRadius: 6, color: Colors.black45)],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _redo() => setState(() {
     _area = null;
     _read = null;
@@ -154,10 +229,13 @@ class _HighlightScreenState extends State<HighlightScreen> {
                       return GestureDetector(
                         key: const Key('highlightArea'),
                         behavior: HitTestBehavior.opaque,
+                        // The box starts where the finger first touched.
+                        dragStartBehavior: DragStartBehavior.down,
                         onPanStart: _reading
                             ? null
                             : (d) => setState(() {
                                 _start = _toPhoto(d.localPosition, scale);
+                                _finger = d.localPosition;
                                 _area = null;
                                 _read = null;
                               }),
@@ -166,15 +244,17 @@ class _HighlightScreenState extends State<HighlightScreen> {
                             : (d) {
                                 final start = _start;
                                 if (start == null) return;
-                                setState(
-                                  () => _area = Rect.fromPoints(
+                                setState(() {
+                                  _finger = d.localPosition;
+                                  _area = Rect.fromPoints(
                                     start,
                                     _toPhoto(d.localPosition, scale),
-                                  ),
-                                );
+                                  );
+                                });
                               },
-                        onPanEnd: _reading ? null : (_) => _readArea(),
+                        onPanEnd: _reading ? null : (_) => _dragEnded(),
                         child: Stack(
+                          clipBehavior: Clip.none,
                           children: [
                             Positioned.fill(
                               child: Image.file(
@@ -206,6 +286,45 @@ class _HighlightScreenState extends State<HighlightScreen> {
                                   ),
                                 ),
                               ),
+                            // Handles to adjust each corner after the drag.
+                            if (area != null && !_reading && _finger == null ||
+                                _corner != null)
+                              for (final (i, corner) in _corners(area!).indexed)
+                                Positioned(
+                                  left: corner.dx * scale - _handle / 2,
+                                  top: corner.dy * scale - _handle / 2,
+                                  width: _handle,
+                                  height: _handle,
+                                  child: GestureDetector(
+                                    key: Key('handle-$i'),
+                                    behavior: HitTestBehavior.opaque,
+                                    dragStartBehavior: DragStartBehavior.down,
+                                    onPanStart: (_) => setState(() {
+                                      _corner = i;
+                                      _finger = corner * scale;
+                                    }),
+                                    onPanUpdate: (d) =>
+                                        _moveCorner(i, d.delta / scale, scale),
+                                    onPanEnd: (_) => _dragEnded(),
+                                    child: Center(
+                                      child: Container(
+                                        width: 22,
+                                        height: 22,
+                                        decoration: BoxDecoration(
+                                          color: Colors.yellow.shade700,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: Colors.white,
+                                            width: 2,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            // A magnified view of what is under the finger,
+                            // shown away from it, so the edge stays visible.
+                            if (_finger case final f?) _loupe(f, box.maxWidth),
                           ],
                         ),
                       );
@@ -214,80 +333,101 @@ class _HighlightScreenState extends State<HighlightScreen> {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_reading)
-                    Row(
-                      key: const Key('areaReading'),
-                      children: [
-                        const SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                        const SizedBox(width: 12),
-                        Text(l10n.markReading),
-                      ],
-                    )
-                  else if (read != null && read.isEmpty)
-                    Text(
-                      l10n.markNothingThere,
-                      key: const Key('areaNothing'),
-                      style: theme.textTheme.bodyLarge,
-                    )
-                  else if (read != null)
-                    TextField(
-                      key: const Key('areaText'),
-                      controller: _text,
-                      decoration: InputDecoration(
-                        labelText: l10n.markPhoneRead,
-                        border: const OutlineInputBorder(),
-                      ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  const SizedBox(height: 12),
-                  if (read != null && read.isNotEmpty)
-                    FilledButton(
-                      key: const Key('areaConfirm'),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(56),
-                      ),
-                      onPressed: _text.text.trim().isEmpty
-                          ? null
-                          : () => Navigator.of(
-                              context,
-                            ).pop(AreaConfirmed(read: read, text: _text.text)),
-                      child: Text(l10n.markConfirm),
-                    ),
-                  Row(
-                    children: [
-                      if (_area != null && !_reading)
-                        Expanded(
-                          child: TextButton.icon(
-                            key: const Key('areaRedo'),
-                            icon: const Icon(Icons.highlight_alt),
-                            label: Text(l10n.markRedo),
-                            onPressed: _redo,
+            // A steady height below, so the photo doesn't jump in size
+            // between drawing, reading and confirming.
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 230),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_reading)
+                      Row(
+                        key: const Key('areaReading'),
+                        children: [
+                          const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           ),
+                          const SizedBox(width: 12),
+                          Text(l10n.markReading),
+                        ],
+                      )
+                    else if (read != null && read.isEmpty)
+                      Text(
+                        l10n.markNothingThere,
+                        key: const Key('areaNothing'),
+                        style: theme.textTheme.bodyLarge,
+                      )
+                    else if (read != null)
+                      TextField(
+                        key: const Key('areaText'),
+                        controller: _text,
+                        decoration: InputDecoration(
+                          labelText: l10n.markPhoneRead,
+                          border: const OutlineInputBorder(),
                         ),
-                      Expanded(
-                        child: TextButton.icon(
-                          key: const Key('areaRetake'),
-                          icon: const Icon(Icons.photo_camera_outlined),
-                          label: Text(l10n.markRetake),
-                          onPressed: _reading
-                              ? null
-                              : () =>
-                                    Navigator.of(context)
-                                        .pop(const AreaRetake()),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    if (_area != null &&
+                        read == null &&
+                        !_reading &&
+                        _finger == null) ...[
+                      Text(l10n.markAdjust, style: theme.textTheme.bodyLarge),
+                      const SizedBox(height: 8),
+                      FilledButton.icon(
+                        key: const Key('areaRead'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(56),
                         ),
+                        icon: const Icon(Icons.document_scanner_outlined),
+                        label: Text(l10n.markReadArea),
+                        onPressed: _readArea,
                       ),
                     ],
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    if (read != null && read.isNotEmpty)
+                      FilledButton(
+                        key: const Key('areaConfirm'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(56),
+                        ),
+                        onPressed: _text.text.trim().isEmpty
+                            ? null
+                            : () => Navigator.of(context).pop(
+                                AreaConfirmed(read: read, text: _text.text),
+                              ),
+                        child: Text(l10n.markConfirm),
+                      ),
+                    Row(
+                      children: [
+                        if (_area != null && !_reading)
+                          Expanded(
+                            child: TextButton.icon(
+                              key: const Key('areaRedo'),
+                              icon: const Icon(Icons.highlight_alt),
+                              label: Text(l10n.markRedo),
+                              onPressed: _redo,
+                            ),
+                          ),
+                        Expanded(
+                          child: TextButton.icon(
+                            key: const Key('areaRetake'),
+                            icon: const Icon(Icons.photo_camera_outlined),
+                            label: Text(l10n.markRetake),
+                            onPressed: _reading
+                                ? null
+                                : () =>
+                                      Navigator.of(context)
+                                          .pop(const AreaRetake()),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ],

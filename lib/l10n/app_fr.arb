@@ -223,5 +223,7 @@
   "markPhoneRead": "Le téléphone a lu (corrigez si besoin)",
   "markConfirm": "Confirmer",
   "markRedo": "Surligner de nouveau",
-  "markRetake": "Reprendre la photo"
+  "markRetake": "Reprendre la photo",
+  "markReadArea": "Lire cette zone",
+  "markAdjust": "Faites glisser les points jaunes pour ajuster le cadre autour du texte."
 }

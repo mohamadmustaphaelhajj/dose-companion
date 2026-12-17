@@ -1094,5 +1094,13 @@
   "markRetake": "Retake photo",
   "@markRetake": {
     "description": "Highlight-to-read flow: markRetake"
+  },
+  "markReadArea": "Read this area",
+  "@markReadArea": {
+    "description": "Highlight screen: markReadArea"
+  },
+  "markAdjust": "Drag the yellow dots to fit the box around the text.",
+  "@markAdjust": {
+    "description": "Highlight screen: markAdjust"
   }
 }
