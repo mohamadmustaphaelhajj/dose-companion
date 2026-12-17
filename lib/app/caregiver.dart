@@ -82,8 +82,9 @@ final class HelpedPerson {
 typedef PhoneHealth = ({bool notifications, bool exactAlarms, bool battery});
 
 /// A family member's side (spec 4.2, 13): join with a code, then see the
-/// person they help. Code-only sign-in for now (owner decision pending on
-/// email sign-in); reads straight from the server and needs the internet.
+/// person they help. Code-only sign-in for now (owner decision 2026-12-17;
+/// email sign-in later); reads straight from the server and needs the
+/// internet.
 class CaregiverService {
   CaregiverService(this._remote, this._deviceId);
   final RemoteApi _remote;
@@ -263,22 +264,10 @@ class CaregiverService {
     );
     final items = ServerRows.plannedItems(snap['items']!, snap['schedules']!);
     final events = [for (final e in snap['events']!) ServerRows.event(e)];
-    final doses = <HelpedDose>[];
-    for (final (slot, item) in slotsForDay(items, now)) {
-      final slotEvents = events.where((e) => e.slotKey == slot.key).toList()
-        ..sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
-      doses.add(
-        HelpedDose(
-          slot: slot,
-          itemName: item.displayName,
-          state: SlotState.derive(
-            slotEvents,
-            now: now,
-            windowEnd: item.expiresAt(slot),
-          ),
-        ),
-      );
-    }
+    final doses = [
+      for (final (slot, item) in slotsForDay(items, now))
+        _dose(slot, item, events, now),
+    ];
     DateTime? heard;
     PhoneHealth? phone;
     for (final h in snap['health']!) {
@@ -311,5 +300,66 @@ class CaregiverService {
       lastHeardFrom: heard,
       phone: phone,
     );
+  }
+
+  static HelpedDose _dose(
+    DoseSlot slot,
+    PlannedItem item,
+    List<DoseEvent> events,
+    DateTime now,
+  ) {
+    final slotEvents = events.where((e) => e.slotKey == slot.key).toList()
+      ..sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
+    return HelpedDose(
+      slot: slot,
+      itemName: item.displayName,
+      state: SlotState.derive(
+        slotEvents,
+        now: now,
+        windowEnd: item.expiresAt(slot),
+      ),
+    );
+  }
+
+  /// The [days] days before today for someone this phone helps, newest
+  /// first, each day in time order (spec 13 caregiver History).
+  Future<List<(LocalDate, List<HelpedDose>)>> history(
+    String circleId,
+    DateTime now, {
+    int days = 7,
+  }) async {
+    final Map<String, List<Map<String, Object?>>> snap;
+    try {
+      await _remote.signIn();
+      snap = await _remote.circleSnapshot(
+        circleId,
+        now.toUtc().subtract(Duration(days: days + 2)),
+      );
+    } on Exception catch (e) {
+      throw OfflineException(e);
+    }
+    final items = ServerRows.plannedItems(snap['items']!, snap['schedules']!);
+    final events = [for (final e in snap['events']!) ServerRows.event(e)];
+    final byDate = <LocalDate, List<HelpedDose>>{};
+    for (final item in items) {
+      final today = Zones.dateOf(now, item.versions.last.timeZone);
+      for (var d = 1; d <= days; d++) {
+        final date = today.addDays(-d);
+        for (final slot in item.slotsOn(date)) {
+          (byDate[date] ??= []).add(_dose(slot, item, events, now));
+        }
+      }
+    }
+    final dates = byDate.keys.toList()..sort((a, b) => b.compareTo(a));
+    return [
+      for (final date in dates)
+        (
+          date,
+          byDate[date]!..sort((a, b) {
+            final byTime = a.slot.scheduledAt.compareTo(b.slot.scheduledAt);
+            return byTime != 0 ? byTime : a.itemName.compareTo(b.itemName);
+          }),
+        ),
+    ];
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:domain/domain.dart' show LocalDate;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 
@@ -203,6 +204,14 @@ final helpedProvider = FutureProvider<List<HelpedPerson>>(
   (ref) =>
       ref.watch(caregiverServiceProvider).helped(ref.read(clockProvider)()),
 );
+
+/// Past days for someone this phone helps, by circle. Invalidate to refresh.
+final helpedHistoryProvider =
+    FutureProvider.family<List<(LocalDate, List<HelpedDose>)>, String>(
+      (ref, circleId) => ref
+          .watch(caregiverServiceProvider)
+          .history(circleId, ref.read(clockProvider)()),
+    );
 
 /// This phone's medications in use. Invalidate after changes.
 final medicationsProvider = FutureProvider(

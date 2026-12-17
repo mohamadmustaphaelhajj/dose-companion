@@ -7,6 +7,7 @@ import '../app/family.dart' show OfflineException;
 import '../app/providers.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'add_item_screen.dart';
+import 'helped_history_screen.dart';
 import 'today_screen.dart' show formatInstant, formatLocalTime;
 
 /// Today for someone this phone helps, read from the server. Says when their
@@ -24,7 +25,25 @@ class HelpedPersonScreen extends ConsumerWidget {
         ?.where((p) => p.circleId == circleId)
         .firstOrNull;
     return Scaffold(
-      appBar: AppBar(title: Text(person?.name ?? '')),
+      appBar: AppBar(
+        title: Text(person?.name ?? ''),
+        actions: [
+          if (person != null)
+            IconButton(
+              key: const Key('helpedHistory'),
+              tooltip: l10n.historyTitle,
+              icon: const Icon(Icons.history),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => HelpedHistoryScreen(
+                    circleId: circleId,
+                    name: person.name,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
       floatingActionButton: person == null
           ? null
           : FloatingActionButton.extended(
