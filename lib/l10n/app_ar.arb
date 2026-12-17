@@ -166,5 +166,14 @@
   "lockedExplainEdit": "يمكنك تغيير الأوقات. لتغيير عدد المرات، أوقف هذا الدواء ثم أضفه من جديد بمسح الملصق الجديد.",
   "lockedTooClose": "هذه الأوقات متقاربة جدًا. اترك {n} ساعات على الأقل بين الجرعات.",
   "unlockSchedule": "ليس ما يقوله الملصق؟ سأختار بنفسي",
-  "moveTime": "تغيير {time}"
+  "moveTime": "تغيير {time}",
+  "checkBottle": "تحقق من العلبة",
+  "bottleRightTitle": "العلبة الصحيحة",
+  "bottleRightBody": "هذا {name} {strength}.",
+  "bottleDifferentTitle": "تركيز مختلف",
+  "bottleDifferentBody": "هذا الملصق يذكر {found}، لكن {name} محفوظ بتركيز {strength}. قد تكون وصفة جديدة. تحقق قبل تناوله.",
+  "bottleOtherTitle": "دواء آخر",
+  "bottleOtherBody": "هذا {other}، وليس {name}. ابحث عن علبة {name}.",
+  "bottleUnsureTitle": "لم يتم التأكد من العلبة",
+  "bottleUnsureBody": "قرّب الملصق من الكاميرا في إضاءة جيدة وحاول مرة أخرى. يمكنك دائمًا تسجيل الجرعة بنفسك."
 }

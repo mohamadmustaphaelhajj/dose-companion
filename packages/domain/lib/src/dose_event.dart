@@ -29,6 +29,7 @@ final class DoseEvent {
     this.evidence,
     this.undoesEventId,
     this.confirmedEarly = false,
+    this.bottleMatched = false,
   }) {
     final takesDose =
         type == DoseEventType.taken || type == DoseEventType.caregiverRecorded;
@@ -65,6 +66,11 @@ final class DoseEvent {
 
   /// Set when the ahead-of-schedule dialog was confirmed (spec 5.2).
   final bool confirmedEarly;
+
+  /// The bottle's label was read and matched name and exact strength before
+  /// this take (spec 8.1). Taking the pill itself is still self-reported, so
+  /// this never raises the evidence level on its own.
+  final bool bottleMatched;
 
   bool get recordsTaken =>
       type == DoseEventType.taken || type == DoseEventType.caregiverRecorded;

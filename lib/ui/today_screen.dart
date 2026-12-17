@@ -267,13 +267,85 @@ class _DoseCard extends ConsumerWidget {
                   ],
                 ],
               ),
+            if (!taken && canCheckBottle(entry.item))
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: OutlinedButton.icon(
+                  key: const Key('checkBottle'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  icon: const Icon(Icons.document_scanner_outlined),
+                  label: Text(l10n.checkBottle),
+                  onPressed: () => _checkBottle(context, ref),
+                ),
+              ),
           ],
         ),
       ),
     );
   }
 
-  Future<void> _take(BuildContext context, WidgetRef ref) async {
+  /// Reads the bottle's label and says whether it is the dose due (spec
+  /// 10.3). Only "Right bottle" offers to record; anything else records
+  /// nothing, and "I took it" on the card still works as before.
+  Future<void> _checkBottle(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final text = await ref.read(labelScannerProvider).readLabel();
+    if (text == null || !context.mounted) return;
+    final result = await ref
+        .read(todayServiceProvider)
+        .checkBottle(entry, text);
+    if (!context.mounted) return;
+    final item = entry.item;
+    final name = item.displayName;
+    final strength = item.strengthText ?? '';
+    switch (result) {
+      case BottleMatched():
+        final take = await _confirm(
+          context,
+          title: l10n.bottleRightTitle,
+          body: l10n.bottleRightBody(name, strength),
+          yes: l10n.takenButton,
+          key: const Key('bottleRight'),
+        );
+        if (take && context.mounted) {
+          await _take(context, ref, bottleMatched: true);
+        }
+      case BottleDifferentStrength(:final labelStrengths):
+        await _info(
+          context,
+          l10n.bottleDifferentBody(labelStrengths.join(', '), name, strength),
+          title: l10n.bottleDifferentTitle,
+          key: const Key('bottleDifferent'),
+        );
+      case BottleOtherItem(item: final other):
+        await _info(
+          context,
+          l10n.bottleOtherBody(
+            '${other.displayName} ${other.strengthText ?? ''}'.trim(),
+            name,
+          ),
+          title: l10n.bottleOtherTitle,
+          key: const Key('bottleOther'),
+        );
+      case BottleNotConfirmed():
+        final again = await _confirm(
+          context,
+          title: l10n.bottleUnsureTitle,
+          body: l10n.bottleUnsureBody,
+          yes: l10n.retry,
+          key: const Key('bottleUnsure'),
+        );
+        if (again && context.mounted) await _checkBottle(context, ref);
+    }
+  }
+
+  Future<void> _take(
+    BuildContext context,
+    WidgetRef ref, {
+    bool bottleMatched = false,
+  }) async {
     final l10n = AppLocalizations.of(context);
     final service = ref.read(todayServiceProvider);
     final now = ref.read(clockProvider)();
@@ -306,7 +378,12 @@ class _DoseCard extends ConsumerWidget {
         );
         if (!confirmed) return;
     }
-    await service.recordTaken(entry, now, confirmed: confirmed);
+    await service.recordTaken(
+      entry,
+      now,
+      confirmed: confirmed,
+      bottleMatched: bottleMatched,
+    );
     await afterChange(ref, l10n);
   }
 
@@ -331,11 +408,13 @@ class _DoseCard extends ConsumerWidget {
     required String title,
     required String body,
     required String yes,
+    Key? key,
   }) async {
     final l10n = AppLocalizations.of(context);
     final result = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
+        key: key,
         title: Text(title),
         content: Text(body),
         actions: [
@@ -355,11 +434,18 @@ class _DoseCard extends ConsumerWidget {
     return result ?? false;
   }
 
-  static Future<void> _info(BuildContext context, String body) {
+  static Future<void> _info(
+    BuildContext context,
+    String body, {
+    String? title,
+    Key? key,
+  }) {
     final l10n = AppLocalizations.of(context);
     return showDialog<void>(
       context: context,
       builder: (c) => AlertDialog(
+        key: key,
+        title: title == null ? null : Text(title),
         content: Text(body),
         actions: [
           FilledButton(
