@@ -97,6 +97,69 @@ class SupabaseRemote implements RemoteApi {
   }
 
   @override
+  Future<void> updateMyName(String personId, String displayName) async =>
+      (await _client())
+          .from('persons')
+          .update({'display_name': displayName})
+          .eq('id', personId);
+
+  @override
+  Future<Map<String, Object?>> redeemInvite({
+    required String code,
+    required String displayName,
+    required String language,
+    required String timeZone,
+  }) async {
+    final result = await (await _client()).rpc<Map<String, dynamic>>(
+      'redeem_invite',
+      params: {
+        'code': code,
+        'display_name': displayName,
+        'language': language,
+        'time_zone': timeZone,
+      },
+    );
+    return Map<String, Object?>.from(result);
+  }
+
+  @override
+  Future<List<String>> caregiverCircles(String userId) async {
+    final rows = await (await _client())
+        .from('persons')
+        .select('circle_id')
+        .eq('auth_user_id', userId)
+        .eq('role', 'caregiver')
+        .isFilter('removed_at', null);
+    return [for (final r in rows) r['circle_id'] as String];
+  }
+
+  @override
+  Future<Map<String, List<Map<String, Object?>>>> circleSnapshot(
+    String circleId,
+    DateTime since,
+  ) async {
+    final c = await _client();
+    final results = await Future.wait([
+      c.from('persons').select().eq('circle_id', circleId),
+      c.from('items').select().eq('circle_id', circleId),
+      c.from('schedules').select().eq('circle_id', circleId),
+      c
+          .from('dose_events')
+          .select()
+          .eq('circle_id', circleId)
+          .gte('recorded_at', since.toUtc().toIso8601String()),
+      c.from('device_health').select().eq('circle_id', circleId),
+    ]);
+    return {
+      'persons': results[0],
+      'items': results[1],
+      'schedules': results[2],
+      'events': results[3],
+      'health': results[4],
+    };
+  }
+
+  @override
   Future<void> reportHealth(Map<String, Object?> row) async => (await _client())
       .from('device_health')
       .upsert(row, onConflict: 'device_id');

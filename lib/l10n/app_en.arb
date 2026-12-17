@@ -293,5 +293,94 @@
   "retry": "Try again",
   "@retry": {
     "description": "Retry button."
+  },
+  "familyNameTitle": "Your name",
+  "@familyNameTitle": {
+    "description": "Family and caregiver join flow: familyNameTitle"
+  },
+  "familyNameBody": "What name should your family see?",
+  "@familyNameBody": {
+    "description": "Family and caregiver join flow: familyNameBody"
+  },
+  "familyNameField": "Name",
+  "@familyNameField": {
+    "description": "Family and caregiver join flow: familyNameField"
+  },
+  "familyNameSave": "Continue",
+  "@familyNameSave": {
+    "description": "Family and caregiver join flow: familyNameSave"
+  },
+  "familyHelping": "People I help",
+  "@familyHelping": {
+    "description": "Family and caregiver join flow: familyHelping"
+  },
+  "familyJoin": "I have a code",
+  "@familyJoin": {
+    "description": "Family and caregiver join flow: familyJoin"
+  },
+  "joinTitle": "Join with a code",
+  "@joinTitle": {
+    "description": "Family and caregiver join flow: joinTitle"
+  },
+  "joinIntro": "Enter the code shown on your family member’s phone.",
+  "@joinIntro": {
+    "description": "Family and caregiver join flow: joinIntro"
+  },
+  "joinCode": "Code",
+  "@joinCode": {
+    "description": "Family and caregiver join flow: joinCode"
+  },
+  "joinName": "Your name",
+  "@joinName": {
+    "description": "Family and caregiver join flow: joinName"
+  },
+  "joinButton": "Join",
+  "@joinButton": {
+    "description": "Family and caregiver join flow: joinButton"
+  },
+  "joinInvalid": "That code doesn’t match. Check it and try again.",
+  "@joinInvalid": {
+    "description": "Family and caregiver join flow: joinInvalid"
+  },
+  "joinUsed": "That code was already used. Ask for a new one.",
+  "@joinUsed": {
+    "description": "Family and caregiver join flow: joinUsed"
+  },
+  "joinExpired": "That code has expired. Ask for a new one.",
+  "@joinExpired": {
+    "description": "Family and caregiver join flow: joinExpired"
+  },
+  "joinTooMany": "Too many tries. Wait 15 minutes and try again.",
+  "@joinTooMany": {
+    "description": "Family and caregiver join flow: joinTooMany"
+  },
+  "joinAlready": "You already help this person.",
+  "@joinAlready": {
+    "description": "Family and caregiver join flow: joinAlready"
+  },
+  "joinNameRequired": "Enter your name.",
+  "@joinNameRequired": {
+    "description": "Family and caregiver join flow: joinNameRequired"
+  },
+  "joinCodeRequired": "Enter the 8-character code.",
+  "@joinCodeRequired": {
+    "description": "Family and caregiver join flow: joinCodeRequired"
+  },
+  "helpedEmpty": "No doses today.",
+  "@helpedEmpty": {
+    "description": "Family and caregiver join flow: helpedEmpty"
+  },
+  "helpedLastHeard": "Last update from their phone: {time}",
+  "@helpedLastHeard": {
+    "description": "Family and caregiver join flow: helpedLastHeard",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "helpedNeverHeard": "No update from their phone yet. It may be offline.",
+  "@helpedNeverHeard": {
+    "description": "Family and caregiver join flow: helpedNeverHeard"
   }
 }

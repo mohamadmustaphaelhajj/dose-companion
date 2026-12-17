@@ -1,12 +1,12 @@
 import 'dart:convert';
 
-import 'package:domain/domain.dart';
 import 'package:drift/drift.dart';
 
 import '../local/care_repository.dart';
 import '../local/database.dart';
 import '../local/dose_journal.dart';
 import 'remote_api.dart';
+import 'server_rows.dart';
 
 /// What this phone reports so caregivers can see whether it can remind.
 typedef DeviceHealthReport = ({
@@ -41,6 +41,7 @@ class SyncEngine {
   final RemoteApi _remote;
 
   static const _claimedKey = 'sync:claimed_person';
+  static const _nameKey = 'sync:name';
   static const _cursorKey = 'sync:events_cursor';
   static const lastSyncedKey = 'sync:last_synced_at';
 
@@ -90,6 +91,11 @@ class SyncEngine {
         await (_db.update(_db.persons)..where((p) => p.id.equals(patient.id)))
             .write(PersonsCompanion(authUserId: Value(userId)));
         await _put(_claimedKey, patient.id);
+        await _put(_nameKey, patient.displayName);
+      }
+      if (await _setting(_nameKey) != patient.displayName) {
+        await _remote.updateMyName(patient.id, patient.displayName);
+        await _put(_nameKey, patient.displayName);
       }
 
       // Items and schedules are few: push them all; the server keeps one row
@@ -149,7 +155,10 @@ class SyncEngine {
       if (rows.isEmpty) return merged;
       for (final row in rows) {
         if (!items.contains(row['item_id'])) return merged;
-        if (await _journal.mergeRemote(_eventFrom(row), patientId: patientId)) {
+        if (await _journal.mergeRemote(
+          ServerRows.event(row),
+          patientId: patientId,
+        )) {
           merged++;
         }
         await _put(_cursorKey, row['received_at']! as String);
@@ -232,24 +241,4 @@ class SyncEngine {
     'undoes_event_id': e.undoesEventId,
     'confirmed_early': e.confirmedEarly,
   };
-
-  static DoseEvent _eventFrom(Map<String, Object?> r) {
-    T byName<T>(Map<T, String> names, Object? v) =>
-        names.entries.firstWhere((x) => x.value == v).key;
-    return DoseEvent(
-      id: r['id']! as String,
-      slotKey: r['slot_key']! as String,
-      itemId: r['item_id']! as String,
-      type: byName(DoseJournal.typeNames, r['type']),
-      occurredAt: DateTime.parse(r['occurred_at']! as String).toUtc(),
-      recordedAt: DateTime.parse(r['recorded_at']! as String).toUtc(),
-      deviceId: r['device_id']! as String,
-      createdBy: r['created_by']! as String,
-      evidence: r['evidence_level'] == null
-          ? null
-          : byName(DoseJournal.evidenceNames, r['evidence_level']),
-      undoesEventId: r['undoes_event_id'] as String?,
-      confirmedEarly: r['confirmed_early'] as bool? ?? false,
-    );
-  }
 }

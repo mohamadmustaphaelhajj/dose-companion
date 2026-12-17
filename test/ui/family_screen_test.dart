@@ -41,7 +41,13 @@ void main() {
 
     await tester.tap(find.byKey(const Key('inviteButton')));
     await tester.pumpAndSettle();
+    // First invite: family should see a real name, not "Me".
+    expect(find.text('What name should your family see?'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('patientNameField')), 'Mom');
+    await tester.tap(find.byKey(const Key('nameSave')));
+    await tester.pumpAndSettle();
     expect(find.text('ABCD 2340'), findsOneWidget);
+    expect(remote.names.values, ['Mom']);
     expect(remote.invites.single.$2, 'caregiver');
     expect(find.textContaining('24 hours'), findsOneWidget);
     await tester.tap(find.byKey(const Key('dialogConfirm')));
@@ -91,6 +97,9 @@ void main() {
     expect(find.byKey(const Key('familyOffline')), findsOneWidget);
     await tester.tap(find.byKey(const Key('inviteButton')));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('patientNameField')), 'Mom');
+    await tester.tap(find.byKey(const Key('nameSave')));
+    await tester.pumpAndSettle();
     expect(find.textContaining('needs the internet'), findsWidgets);
     expect(remote.invites, isEmpty);
 
@@ -105,7 +114,115 @@ void main() {
     expect(find.text('العائلة'), findsWidgets);
     await tester.tap(find.byKey(const Key('inviteButton')));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('patientNameField')), 'ماما');
+    await tester.tap(find.byKey(const Key('nameSave')));
+    await tester.pumpAndSettle();
     final code = find.byKey(const Key('inviteCode'));
     expect(Directionality.of(tester.element(code)), TextDirection.ltr);
+  });
+
+  group('helping a family member', () {
+    final circle = 'circle-mom';
+    final itemId = 'item-1';
+
+    Map<String, List<Map<String, Object?>>> snapshot({
+      List<Map<String, Object?>> events = const [],
+      String? reportedAt,
+    }) => {
+      'persons': [
+        {'id': 'mom', 'role': 'patient', 'display_name': 'Mom'},
+      ],
+      'items': [
+        {'id': itemId, 'display_name': 'Fictionol', 'archived_at': null},
+      ],
+      'schedules': [
+        {
+          'item_id': itemId,
+          'version': 1,
+          'pattern': 'daily_times',
+          'time_zone': testZone,
+          'effective_from': '2026-12-01T00:00:00Z',
+          'locked_pattern': false,
+          'times': ['08:00:00', '20:00:00'],
+          'days_of_week': <int>[],
+        },
+      ],
+      'events': events,
+      'health': [
+        if (reportedAt != null) {'reported_at': reportedAt},
+      ],
+    };
+
+    Future<void> join(WidgetTester tester, String code) async {
+      await tester.tap(find.byKey(const Key('joinButton')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('codeField')), code);
+      await tester.enterText(find.byKey(const Key('joinNameField')), 'Sam');
+      await tester.tap(find.byKey(const Key('joinSubmit')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('join with a code, then see their day', (tester) async {
+      remote.joinable['ABCD2345'] = circle;
+      remote.snapshots[circle] = snapshot(
+        reportedAt: '2026-12-16T10:55:00Z',
+        events: [
+          {
+            'id': 'e1',
+            'slot_key': '$itemId|v1|2026-12-16|08:00|0',
+            'item_id': itemId,
+            'type': 'taken',
+            'occurred_at': '2026-12-16T13:02:00Z',
+            'recorded_at': '2026-12-16T13:02:00Z',
+            'device_id': 'mom-phone',
+            'created_by': 'mom',
+            'evidence_level': 'self_reported',
+          },
+        ],
+      );
+      await openFamily(tester);
+      await join(tester, 'abcd-2345');
+      expect(remote.joined, [('ABCD2345', 'Sam')]);
+      expect(find.byKey(const Key('joinSubmit')), findsNothing);
+
+      await tester.tap(find.byKey(Key('helped-$circle')));
+      await tester.pumpAndSettle();
+      expect(find.text('Mom'), findsWidgets);
+      expect(
+        find.textContaining('Last update from their phone'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Taken at'), findsOneWidget);
+      expect(find.text('Due'), findsOneWidget);
+    });
+
+    testWidgets('a wrong or expired code says so and stays', (tester) async {
+      remote.joinable['EXPD2345'] = 'error:code_expired';
+      await openFamily(tester);
+      await join(tester, 'WRNG2345');
+      expect(
+        find.text('That code doesn’t match. Check it and try again.'),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byKey(const Key('codeField')), 'EXPD2345');
+      await tester.tap(find.byKey(const Key('joinSubmit')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('expired'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('codeField')), 'ABC');
+      await tester.tap(find.byKey(const Key('joinSubmit')));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter the 8-character code.'), findsOneWidget);
+      expect(remote.joined, isEmpty);
+    });
+
+    testWidgets('no report from their phone is said plainly', (tester) async {
+      remote.helpedCircles.add(circle);
+      remote.snapshots[circle] = snapshot();
+      await openFamily(tester);
+      await tester.tap(find.byKey(Key('helped-$circle')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('may be offline'), findsOneWidget);
+      expect(find.text('Due'), findsNWidgets(2));
+    });
   });
 }

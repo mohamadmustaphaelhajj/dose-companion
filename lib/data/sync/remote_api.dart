@@ -42,6 +42,29 @@ abstract interface class RemoteApi {
   /// The circle's people, including removed ones (`removed_at` set).
   Future<List<Map<String, Object?>>> members(String circleId);
 
+  /// Changes the signed-in person's own display name.
+  Future<void> updateMyName(String personId, String displayName);
+
   /// Ends a caregiver's access at once (spec 4.2).
   Future<void> removeCaregiver(String personId);
+
+  /// Joins a circle with a code. Returns `{"circle_id": ...}` or
+  /// `{"error": "invalid_code" | "code_already_used" | "code_expired" |
+  /// "too_many_attempts" | "already_a_member"}`.
+  Future<Map<String, Object?>> redeemInvite({
+    required String code,
+    required String displayName,
+    required String language,
+    required String timeZone,
+  });
+
+  /// Circles where the signed-in account is an active caregiver.
+  Future<List<String>> caregiverCircles(String userId);
+
+  /// What a caregiver needs to show one patient: `persons`, `items`,
+  /// `schedules`, `events` (recorded since [since]) and `health` rows.
+  Future<Map<String, List<Map<String, Object?>>>> circleSnapshot(
+    String circleId,
+    DateTime since,
+  );
 }
