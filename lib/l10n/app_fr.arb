@@ -86,5 +86,8 @@
   "joinCodeRequired": "Saisissez le code de 8 caractères.",
   "helpedEmpty": "Aucune prise aujourd’hui.",
   "helpedLastHeard": "Dernière mise à jour de son téléphone : {time}",
-  "helpedNeverHeard": "Aucune nouvelle de son téléphone pour l’instant. Il est peut-être hors ligne."
+  "helpedNeverHeard": "Aucune nouvelle de son téléphone pour l’instant. Il est peut-être hors ligne.",
+  "healthNotifications": "Notifications",
+  "healthAlarms": "Alarmes",
+  "healthBattery": "Batterie"
 }

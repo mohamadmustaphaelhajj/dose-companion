@@ -86,5 +86,8 @@
   "joinCodeRequired": "أدخل الرمز المكوّن من 8 أحرف.",
   "helpedEmpty": "لا توجد جرعات اليوم.",
   "helpedLastHeard": "آخر تحديث من هاتفه: {time}",
-  "helpedNeverHeard": "لا يوجد تحديث من هاتفه بعد. ربما يكون غير متصل."
+  "helpedNeverHeard": "لا يوجد تحديث من هاتفه بعد. ربما يكون غير متصل.",
+  "healthNotifications": "الإشعارات",
+  "healthAlarms": "المنبّهات",
+  "healthBattery": "البطارية"
 }

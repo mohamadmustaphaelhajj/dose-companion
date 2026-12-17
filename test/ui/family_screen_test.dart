@@ -149,7 +149,13 @@ void main() {
       ],
       'events': events,
       'health': [
-        if (reportedAt != null) {'reported_at': reportedAt},
+        if (reportedAt != null)
+          {
+            'reported_at': reportedAt,
+            'notifications_enabled': true,
+            'exact_alarms_enabled': true,
+            'battery_optimized': true,
+          },
       ],
     };
 
@@ -192,6 +198,9 @@ void main() {
         find.textContaining('Last update from their phone'),
         findsOneWidget,
       );
+      expect(find.byKey(const Key('phoneHealth')), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+      expect(find.byIcon(Icons.warning_amber), findsOneWidget);
       expect(find.textContaining('Taken at'), findsOneWidget);
       expect(find.text('Due'), findsOneWidget);
     });
@@ -222,6 +231,7 @@ void main() {
       await tester.tap(find.byKey(Key('helped-$circle')));
       await tester.pumpAndSettle();
       expect(find.textContaining('may be offline'), findsOneWidget);
+      expect(find.byKey(const Key('phoneHealth')), findsNothing);
       expect(find.text('Due'), findsNWidgets(2));
     });
   });

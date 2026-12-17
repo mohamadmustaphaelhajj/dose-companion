@@ -382,5 +382,17 @@
   "helpedNeverHeard": "No update from their phone yet. It may be offline.",
   "@helpedNeverHeard": {
     "description": "Family and caregiver join flow: helpedNeverHeard"
+  },
+  "healthNotifications": "Notifications",
+  "@healthNotifications": {
+    "description": "Caregiver checklist of the patient's phone: healthNotifications"
+  },
+  "healthAlarms": "Alarms",
+  "@healthAlarms": {
+    "description": "Caregiver checklist of the patient's phone: healthAlarms"
+  },
+  "healthBattery": "Battery",
+  "@healthBattery": {
+    "description": "Caregiver checklist of the patient's phone: healthBattery"
   }
 }
