@@ -67,6 +67,19 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   /// What the last label scan read, shown for review (spec 9.1 step 5).
   LabelDraft? _draft;
 
+  /// Prescription, or vitamin/supplement (spec 9.2).
+  var _kind = 'prescription';
+  bool get _vitamin => _kind == 'vitamin';
+
+  /// Words read from a vitamin bottle photo, and the ones tapped, in the
+  /// order tapped. Only the tapped ones are saved.
+  var _words = const <String>[];
+  final _tapped = <String>[];
+  String? _wordsError;
+
+  /// Once the person types a name, tapping words no longer fills it.
+  var _nameTyped = false;
+
   /// As-needed limits, kept only when the label prints them.
   var _labelHours = false;
   var _hoursApart = 4;
@@ -96,16 +109,48 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             if (widget.editing == null) ...[
+              Text(l10n.kindLabel, style: theme.textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (kind, label) in [
+                    ('prescription', l10n.kindPrescription),
+                    ('vitamin', l10n.kindVitamin),
+                  ])
+                    ChoiceChip(
+                      key: Key('kind-$kind'),
+                      label: Text(label),
+                      selected: _kind == kind,
+                      onSelected: (_) => _setKind(kind),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
               OutlinedButton.icon(
                 key: const Key('scanLabel'),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(56),
                 ),
                 icon: const Icon(Icons.document_scanner_outlined),
-                label: Text(_draft == null ? l10n.scanLabel : l10n.scanAgain),
+                label: Text(
+                  _draft != null || _words.isNotEmpty
+                      ? l10n.scanAgain
+                      : _vitamin
+                      ? l10n.scanBottle
+                      : l10n.scanLabel,
+                ),
                 onPressed: _saving ? null : _scan,
               ),
               if (_draft case final draft?) _DraftCard(draft: draft),
+              if (_vitamin && _words.isNotEmpty)
+                _WordsCard(
+                  words: _words,
+                  tapped: _tapped,
+                  error: _wordsError,
+                  onTap: _toggleWord,
+                ),
               const SizedBox(height: 8),
             ],
             TextFormField(
@@ -115,6 +160,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
               textCapitalization: TextCapitalization.words,
               maxLength: 120,
               decoration: InputDecoration(labelText: l10n.nameLabel),
+              onChanged: (_) => _nameTyped = true,
               validator: (v) =>
                   (v ?? '').trim().isEmpty ? l10n.nameRequired : null,
             ),
@@ -374,9 +420,39 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
 
   /// Reads a label and fills in what it found. Everything stays editable;
   /// unclear timing is left for the person to choose (spec 9.5).
+  void _setKind(String kind) => setState(() {
+    _kind = kind;
+    _draft = null;
+    _words = const [];
+    _tapped.clear();
+    _wordsError = null;
+    _locked = false;
+    _everyHours = null;
+    if (_pattern == SchedulePattern.everyNHours) {
+      _pattern = SchedulePattern.dailyTimes;
+    }
+  });
+
+  void _toggleWord(String word) => setState(() {
+    if (!_tapped.remove(word)) _tapped.add(word);
+    _wordsError = null;
+    if (!_nameTyped) _name.text = _tapped.join(' ');
+  });
+
   Future<void> _scan() async {
     final text = await ref.read(labelScannerProvider).readLabel();
     if (text == null || !mounted) return;
+    if (_vitamin) {
+      // Vitamins keep a free-form schedule (spec 6.8); the photo only offers
+      // words to tap (spec 9.2).
+      setState(() {
+        _words = LabelMatcher.tokenCandidates(text);
+        _tapped.clear();
+        _wordsError = null;
+        if (!_nameTyped) _name.text = '';
+      });
+      return;
+    }
     final draft = LabelParser.parse(text);
     setState(() {
       _draft = draft;
@@ -503,7 +579,9 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     if (noTimes) setState(() => _timesError = l10n.needOneTime);
     final noDays = _pattern == SchedulePattern.weekly && _weekdays.isEmpty;
     if (noDays) setState(() => _daysError = l10n.needOneDay);
-    if (!validName || noTimes || noDays) return;
+    final noWords = _vitamin && _words.isNotEmpty && _tapped.isEmpty;
+    if (noWords) setState(() => _wordsError = l10n.wordsRequired);
+    if (!validName || noTimes || noDays || noWords) return;
     setState(() => _saving = true);
     final item = NewItem(
       displayName: _name.text,
@@ -514,6 +592,8 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
       directionsText: _draft?.directions,
       din: _draft?.din,
       lockedPattern: _locked,
+      kind: _kind,
+      tokens: _vitamin ? List.of(_tapped) : const [],
     );
     final editing = widget.editing;
     if (editing != null) {
@@ -661,6 +741,65 @@ class _LockedCard extends StatelessWidget {
                   key: const Key('unlockSchedule'),
                   onPressed: onUnlock,
                   child: Text(l10n.unlockSchedule),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The words read from a vitamin bottle, as chips to tap (spec 9.2).
+class _WordsCard extends StatelessWidget {
+  const _WordsCard({
+    required this.words,
+    required this.tapped,
+    required this.onTap,
+    this.error,
+  });
+  final List<String> words;
+  final List<String> tapped;
+  final ValueChanged<String> onTap;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Card(
+      key: const Key('bottleWords'),
+      margin: const EdgeInsets.only(top: 8),
+      color: theme.colorScheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.wordsTitle, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(l10n.wordsHint, style: theme.textTheme.bodyLarge),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (i, word) in words.indexed)
+                  FilterChip(
+                    key: Key('word-$i'),
+                    label: Text(word),
+                    selected: tapped.contains(word),
+                    onSelected: (_) => onTap(word),
+                  ),
+              ],
+            ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  error!,
+                  key: const Key('wordsError'),
+                  style: TextStyle(color: theme.colorScheme.error),
                 ),
               ),
           ],

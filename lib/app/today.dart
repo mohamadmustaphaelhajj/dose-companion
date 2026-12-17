@@ -53,9 +53,18 @@ final class BottleNotConfirmed extends BottleResult {
 
 /// Whether a dose can be checked against its bottle: prescriptions with a
 /// strength that normalizes, since a name alone could pick the wrong one of
-/// two strengths (spec 8.1).
+/// two strengths (spec 8.1), and anything with tapped words (spec 9.3).
 bool canCheckBottle(ItemRow item) =>
-    item.kind == 'prescription' && Strength.key(item.strengthText).isNotEmpty;
+    tappedTokens(item).isNotEmpty ||
+    (item.kind == 'prescription' && Strength.key(item.strengthText).isNotEmpty);
+
+/// The words tapped on this item's bottle at setup, if any.
+List<String> tappedTokens(ItemRow item) {
+  if (item.verificationMethod != 'tapped_words') return const [];
+  final params = jsonDecode(item.verificationParams);
+  final tokens = params is Map ? params['tokens'] : null;
+  return tokens is List ? [for (final t in tokens) '$t'] : const [];
+}
 
 sealed class TakeCheck {
   const TakeCheck();
@@ -394,12 +403,21 @@ class TodayService {
   /// Reads a bottle's label text against the dose due (spec 8.1, 10.3).
   /// Nothing is recorded here: the person still says they took it.
   Future<BottleResult> checkBottle(TodayEntry entry, String labelText) async {
-    BottleVerdict verdict(ItemRow item) => LabelMatcher.labelExact(
-      labelText,
-      name: item.displayName,
-      aliases: [for (final a in jsonDecode(item.aliases) as List) '$a'],
-      strength: item.strengthText,
-    );
+    BottleVerdict verdict(ItemRow item) {
+      final tokens = tappedTokens(item);
+      if (tokens.isNotEmpty) {
+        return LabelMatcher.tappedWords(labelText, tokens)
+            ? BottleVerdict.match
+            : BottleVerdict.noMatch;
+      }
+      return LabelMatcher.labelExact(
+        labelText,
+        name: item.displayName,
+        aliases: [for (final a in jsonDecode(item.aliases) as List) '$a'],
+        strength: item.strengthText,
+      );
+    }
+
     switch (verdict(entry.item)) {
       case BottleVerdict.match:
         return const BottleMatched();

@@ -84,6 +84,41 @@ abstract final class LabelMatcher {
     return keys;
   }
 
+  /// Words a person can tap on a photographed vitamin or supplement label
+  /// (spec 9.2): each amount with its unit as one token ("1000 IU"), then the
+  /// other words of two or more characters, in reading order, without
+  /// repeats. Nothing here is stored; only the tapped tokens are.
+  static List<String> tokenCandidates(String ocrText, {int limit = 40}) {
+    final seen = <String>{};
+    final out = <String>[];
+    void add(String token) {
+      final key = _words(token).join(' ');
+      if (key.isEmpty || !seen.add(key) || out.length >= limit) return;
+      out.add(token);
+    }
+
+    for (final line in ocrText.split(RegExp(r'[\r\n]+'))) {
+      var rest = line;
+      for (final m in _amountPattern.allMatches(line)) {
+        add('${m[1]} ${m[2]}');
+        rest = rest.replaceFirst(m[0]!, ' ');
+      }
+      for (final m in _tokenPattern.allMatches(rest)) {
+        if (m[0]!.length >= 2) add(m[0]!);
+      }
+    }
+    return out;
+  }
+
+  static final _amountPattern = RegExp(
+    r'(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(mcg|µg|μg|ug|mg|g|ml|iu|ui)(?![a-zA-Z])',
+    caseSensitive: false,
+  );
+
+  static final _tokenPattern = RegExp(
+    r'[A-Za-z0-9À-ÿĞğİıŞşÇçÖöÜü]+(?:[-.][A-Za-z0-9À-ÿĞğİıŞşÇçÖöÜü]+)*',
+  );
+
   static final _strengthPattern = RegExp(
     r'(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(mcg|ug|mg|g|ml|iu|ui)(?![a-z])',
   );
