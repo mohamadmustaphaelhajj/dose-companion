@@ -7,6 +7,7 @@ library;
 export 'src/dose_event.dart';
 export 'src/dose_status.dart';
 export 'src/double_dose_guard.dart';
+export 'src/label_parser.dart';
 export 'src/local_time.dart';
 export 'src/planner.dart';
 export 'src/priority.dart';
