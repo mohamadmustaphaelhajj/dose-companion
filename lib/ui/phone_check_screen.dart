@@ -50,6 +50,7 @@ class _PhoneCheckScreenState extends ConsumerState<PhoneCheckScreen> {
   double? _readsPerSecond;
   Duration? _readEach;
   Duration? _write;
+  LiveStats? _stats;
   var _testing = false;
 
   @override
@@ -101,6 +102,7 @@ class _PhoneCheckScreenState extends ConsumerState<PhoneCheckScreen> {
       _readEach = stats.framesRead == 0
           ? null
           : stats.readTime ~/ stats.framesRead;
+      _stats = stats;
       _session = null;
       _testing = false;
     });
@@ -161,6 +163,28 @@ class _PhoneCheckScreenState extends ConsumerState<PhoneCheckScreen> {
         bottle == null ? null : _s(bottle),
         '≤ 2 s',
         bottle == null ? null : bottle <= const Duration(seconds: 2),
+      ),
+      // Why a label isn't read, for testing on a phone.
+      Measure(
+        'Frames the reader could not take',
+        _stats == null ? null : '${_stats!.framesUnusable}',
+        '0',
+        _stats == null ? null : _stats!.framesUnusable == 0,
+      ),
+      Measure(
+        'Reader errors',
+        _stats == null
+            ? null
+            : '${_stats!.errors}'
+                  '${_stats!.lastError == null ? '' : ' (${_stats!.lastError})'}',
+        '0',
+        _stats == null ? null : _stats!.errors == 0,
+      ),
+      Measure(
+        'Letters in the last text read',
+        _stats == null ? null : '${_stats!.lastTextLength}',
+        'more than 0 when pointed at a label',
+        _stats == null ? null : _stats!.lastTextLength > 0,
       ),
       Measure(
         'Saving on the phone',

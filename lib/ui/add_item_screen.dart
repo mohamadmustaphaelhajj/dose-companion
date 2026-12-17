@@ -7,10 +7,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/family.dart' show OfflineException;
 import '../app/providers.dart';
+import '../scan/label_scanner.dart';
 import '../data/local/care_repository.dart';
 import '../data/local/database.dart' show ItemRow;
 import '../l10n/generated/app_localizations.dart';
-import 'today_screen.dart' show formatLocalTime;
+import 'today_screen.dart' show formatLocalTime, showReadFailure;
 
 /// Manual entry: a name, an optional strength, reminder times, which days,
 /// and how insistent reminders are.
@@ -495,7 +496,13 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   /// bottle (wrapped text, spec 9.1 step 1): its text is read together with
   /// the earlier sides, and fields the person already has are kept.
   Future<void> _scan({bool another = false}) async {
-    final text = await ref.read(labelScannerProvider).readLabel();
+    final String? text;
+    try {
+      text = await ref.read(labelScannerProvider).readLabel();
+    } on LabelReadException catch (e) {
+      if (mounted) showReadFailure(context, e);
+      return;
+    }
     if (text == null || !mounted) return;
     if (!another) _sides.clear();
     _sides.add(text);

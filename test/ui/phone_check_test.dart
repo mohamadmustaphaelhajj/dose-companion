@@ -68,6 +68,8 @@ void main() {
     expect(find.byKey(const Key('livePreview')), findsNothing);
     expect(subtitle(tester, 2), startsWith('24.0 per second'));
     expect(subtitle(tester, 3), startsWith('3.0 per second, 100 ms each'));
+    expect(subtitle(tester, 5), startsWith('0 ·'));
+    expect(subtitle(tester, 6), startsWith('0 ·'));
   });
 
   testWidgets('a refused camera is reported', (tester) async {
@@ -104,7 +106,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });
     await tester.pumpAndSettle();
-    expect(subtitle(tester, 5), matches(RegExp(r'^\d+ ms')));
+    expect(subtitle(tester, 8), matches(RegExp(r'^\d+ ms')));
 
     await tester.ensureVisible(find.byKey(const Key('copyResults')));
     await tester.tap(find.byKey(const Key('copyResults')));

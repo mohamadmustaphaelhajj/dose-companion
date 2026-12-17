@@ -100,6 +100,18 @@ void main() {
     expect(row.din, '02345678');
   });
 
+  testWidgets('a photo the phone fails to read says why', (tester) async {
+    scanner = FakeLabelScanner()..failure = 'TextRecognizerError: no model';
+    await openAdd(tester);
+    await scan(tester);
+    expect(find.byKey(const Key('readFailure')), findsOneWidget);
+    expect(
+      find.textContaining('TextRecognizerError: no model'),
+      findsOneWidget,
+    );
+    expect(field(tester, 'nameField'), '');
+  });
+
   testWidgets('only the confirmed fields are kept from a label', (
     tester,
   ) async {

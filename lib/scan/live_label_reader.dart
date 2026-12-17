@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:camera/camera.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart' show DeviceOrientation;
 import 'package:flutter/widgets.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
@@ -38,6 +38,16 @@ final class LiveStats {
   var framesSeen = 0;
   var framesRead = 0;
   var readTime = Duration.zero;
+
+  /// Frames in a form the reader can't take (format or rotation).
+  var framesUnusable = 0;
+
+  /// Frames the reader failed on, and the last failure.
+  var errors = 0;
+  String? lastError;
+
+  /// Characters in the most recent text read (the text itself isn't kept).
+  var lastTextLength = 0;
 }
 
 abstract interface class LiveLabelSession {
@@ -132,17 +142,25 @@ class _MlKitSession implements LiveLabelSession {
     stats.framesSeen++;
     if (_busy || _closed) return;
     final input = _inputImage(image);
-    if (input == null) return;
+    if (input == null) {
+      stats.framesUnusable++;
+      return;
+    }
     _busy = true;
     final watch = Stopwatch()..start();
     try {
       final text = await _recognizer.processImage(input);
       stats
         ..framesRead += 1
-        ..readTime += watch.elapsed;
+        ..readTime += watch.elapsed
+        ..lastTextLength = text.text.length;
       if (!_closed) _texts.add(text.text);
-    } on PlatformException {
-      // One unreadable frame; the next one gets its turn.
+    } on Object catch (e) {
+      // One unreadable frame; the next one gets its turn. Counted for the
+      // phone check.
+      stats
+        ..errors += 1
+        ..lastError = '$e';
     } finally {
       _busy = false;
     }

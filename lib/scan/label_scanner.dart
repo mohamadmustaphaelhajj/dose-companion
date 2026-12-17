@@ -5,6 +5,15 @@ import 'package:image_picker/image_picker.dart';
 
 /// Reads the text on a medication label, on the phone (spec 9.1 step 2).
 /// Returns null when the person cancels.
+/// The phone couldn't read the photo; [detail] says why, for testing.
+final class LabelReadException implements Exception {
+  const LabelReadException(this.detail);
+  final String detail;
+
+  @override
+  String toString() => detail;
+}
+
 abstract interface class LabelScanner {
   Future<String?> readLabel();
 }
@@ -27,6 +36,8 @@ class MlKitLabelScanner implements LabelScanner {
         InputImage.fromFilePath(photo.path),
       );
       return text.text;
+    } on Object catch (e) {
+      throw LabelReadException('$e');
     } finally {
       await recognizer.close();
       try {

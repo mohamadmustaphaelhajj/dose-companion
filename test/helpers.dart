@@ -377,9 +377,13 @@ class FakeLabelScanner implements LabelScanner {
   String? text;
   var reads = 0;
 
+  /// When set, reading fails with this reason.
+  String? failure;
+
   @override
   Future<String?> readLabel() async {
     reads++;
+    if (failure case final f?) throw LabelReadException(f);
     return text;
   }
 }
