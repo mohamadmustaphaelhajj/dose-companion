@@ -260,6 +260,14 @@ void main() {
     expect(find.byType(LiveBottleScreen), findsOneWidget);
     await frame(tester, 'FICTIONOL 2.5 MG');
     expect(find.byKey(const Key('bottleRight')), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    // The next check starts on the side last used on this phone.
+    await openLive(tester);
+    expect(live.opened, [false, true, true]);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('the camera stops in the background and on Back', (tester) async {
