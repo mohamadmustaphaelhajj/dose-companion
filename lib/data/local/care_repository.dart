@@ -123,6 +123,7 @@ final class NewItem {
     this.directionsText,
     this.din,
     this.lockedPattern = false,
+    this.tokens = const [],
   });
   final String displayName;
   final String? strengthText;
@@ -142,6 +143,17 @@ final class NewItem {
   /// How often comes from the confirmed label: the number of doses and their
   /// spacing can't be changed later, only the times within it (spec 6.8).
   final bool lockedPattern;
+
+  /// Words the person tapped on a vitamin or supplement bottle; at dose time
+  /// the bottle check looks for them (spec 9.2, 9.3).
+  final List<String> tokens;
+
+  /// Stored `verification_method`: tapped words when there are any.
+  String get verificationMethod => tokens.isEmpty ? 'none' : 'tapped_words';
+
+  /// Stored `verification_params`.
+  Map<String, Object?> get verificationParams =>
+      tokens.isEmpty ? const {} : {'tokens': tokens};
 }
 
 /// Items, schedules and the local patient (spec 5.1). Items are archived,
@@ -299,7 +311,8 @@ class CareRepository {
               strengthText: Value(
                 strength == null || strength.isEmpty ? null : strength,
               ),
-              verificationMethod: 'none',
+              verificationMethod: item.verificationMethod,
+              verificationParams: Value(jsonEncode(item.verificationParams)),
               source: 'other',
               priority: item.priority.name,
               directionsText: Value(item.directionsText),

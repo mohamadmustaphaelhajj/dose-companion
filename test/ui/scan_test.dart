@@ -67,11 +67,19 @@ void main() {
     await scan(tester);
     expect(field(tester, 'nameField'), 'Fictionol');
     expect(field(tester, 'strengthField'), '2.5 mg');
+    expect(find.text('TAKE 1 TABLET TWICE DAILY WITH FOOD'), findsOneWidget);
+    expect(find.text('Scan again'), findsOneWidget);
+    expect(find.text('Check everything before saving.'), findsOneWidget);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('time-20:00')),
+      200,
+      scrollable: formScrollable(),
+    );
     expect(find.byKey(const Key('time-08:00')), findsOneWidget);
     expect(find.byKey(const Key('time-20:00')), findsOneWidget);
     expect(find.text('TAKE 1 TABLET TWICE DAILY WITH FOOD'), findsOneWidget);
-    expect(find.text('Check everything before saving.'), findsOneWidget);
-    expect(find.text('Scan again'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('saveButton')));
     await tester.pumpAndSettle();

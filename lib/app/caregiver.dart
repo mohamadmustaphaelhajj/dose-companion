@@ -239,8 +239,8 @@ class CaregiverService {
               ? null
               : strength,
           'aliases': <String>[],
-          'verification_method': 'none',
-          'verification_params': <String, Object?>{},
+          'verification_method': item.verificationMethod,
+          'verification_params': item.verificationParams,
           'source': 'other',
           'priority': item.priority.name,
           'directions_text': item.directionsText,

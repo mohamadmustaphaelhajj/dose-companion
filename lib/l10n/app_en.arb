@@ -815,14 +815,11 @@
   "@bottleRightTitle": {
     "description": "The label matched the dose due"
   },
-  "bottleRightBody": "This is {name} {strength}.",
+  "bottleRightBody": "This is {name}.",
   "@bottleRightBody": {
-    "description": "Which medication the label matched",
+    "description": "Which medication the label matched, with its strength if any",
     "placeholders": {
       "name": {
-        "type": "String"
-      },
-      "strength": {
         "type": "String"
       }
     }
@@ -869,5 +866,33 @@
   "bottleUnsureBody": "Hold the label close to the camera in good light and try again. You can still record the dose yourself.",
   "@bottleUnsureBody": {
     "description": "Help when the label was not matched"
+  },
+  "kindLabel": "What is it?",
+  "@kindLabel": {
+    "description": "Heading: prescription or vitamin"
+  },
+  "kindPrescription": "Prescription",
+  "@kindPrescription": {
+    "description": "Item kind"
+  },
+  "kindVitamin": "Vitamin or supplement",
+  "@kindVitamin": {
+    "description": "Item kind"
+  },
+  "wordsTitle": "Tap the words that identify this bottle",
+  "@wordsTitle": {
+    "description": "Heading over tappable words from the photo"
+  },
+  "wordsHint": "At least one. Two is better, for example the name and the amount.",
+  "@wordsHint": {
+    "description": "Hint for tapping words"
+  },
+  "wordsRequired": "Tap at least one word on the bottle.",
+  "@wordsRequired": {
+    "description": "Error: no word tapped"
+  },
+  "scanBottle": "Photograph the bottle",
+  "@scanBottle": {
+    "description": "Button: photo of a vitamin bottle"
   }
 }

@@ -169,11 +169,18 @@
   "moveTime": "Changer {time}",
   "checkBottle": "Vérifier le flacon",
   "bottleRightTitle": "Bon flacon",
-  "bottleRightBody": "C’est bien {name} {strength}.",
+  "bottleRightBody": "C’est bien {name}.",
   "bottleDifferentTitle": "Dosage différent",
   "bottleDifferentBody": "Cette étiquette indique {found}, mais {name} est enregistré à {strength}. C’est peut-être une nouvelle ordonnance. Vérifiez avant de le prendre.",
   "bottleOtherTitle": "Un autre médicament",
   "bottleOtherBody": "C’est {other}, pas {name}. Trouvez le flacon de {name}.",
   "bottleUnsureTitle": "Flacon non confirmé",
-  "bottleUnsureBody": "Tenez l’étiquette près de l’appareil photo, avec une bonne lumière, et réessayez. Vous pouvez toujours noter la prise vous-même."
+  "bottleUnsureBody": "Tenez l’étiquette près de l’appareil photo, avec une bonne lumière, et réessayez. Vous pouvez toujours noter la prise vous-même.",
+  "kindLabel": "De quoi s’agit-il ?",
+  "kindPrescription": "Ordonnance",
+  "kindVitamin": "Vitamine ou supplément",
+  "wordsTitle": "Touchez les mots qui identifient ce flacon",
+  "wordsHint": "Au moins un. Deux, c’est mieux, par exemple le nom et la quantité.",
+  "wordsRequired": "Touchez au moins un mot sur le flacon.",
+  "scanBottle": "Photographier le flacon"
 }

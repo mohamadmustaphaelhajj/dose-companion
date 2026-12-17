@@ -169,11 +169,18 @@
   "moveTime": "تغيير {time}",
   "checkBottle": "تحقق من العلبة",
   "bottleRightTitle": "العلبة الصحيحة",
-  "bottleRightBody": "هذا {name} {strength}.",
+  "bottleRightBody": "هذا {name}.",
   "bottleDifferentTitle": "تركيز مختلف",
   "bottleDifferentBody": "هذا الملصق يذكر {found}، لكن {name} محفوظ بتركيز {strength}. قد تكون وصفة جديدة. تحقق قبل تناوله.",
   "bottleOtherTitle": "دواء آخر",
   "bottleOtherBody": "هذا {other}، وليس {name}. ابحث عن علبة {name}.",
   "bottleUnsureTitle": "لم يتم التأكد من العلبة",
-  "bottleUnsureBody": "قرّب الملصق من الكاميرا في إضاءة جيدة وحاول مرة أخرى. يمكنك دائمًا تسجيل الجرعة بنفسك."
+  "bottleUnsureBody": "قرّب الملصق من الكاميرا في إضاءة جيدة وحاول مرة أخرى. يمكنك دائمًا تسجيل الجرعة بنفسك.",
+  "kindLabel": "ما هو؟",
+  "kindPrescription": "دواء بوصفة",
+  "kindVitamin": "فيتامين أو مكمّل غذائي",
+  "wordsTitle": "المس الكلمات التي تميّز هذه العلبة",
+  "wordsHint": "كلمة واحدة على الأقل. كلمتان أفضل، مثل الاسم والكمية.",
+  "wordsRequired": "المس كلمة واحدة على الأقل من العلبة.",
+  "scanBottle": "صوّر العلبة"
 }

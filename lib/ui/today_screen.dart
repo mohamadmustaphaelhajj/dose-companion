@@ -305,7 +305,7 @@ class _DoseCard extends ConsumerWidget {
         final take = await _confirm(
           context,
           title: l10n.bottleRightTitle,
-          body: l10n.bottleRightBody(name, strength),
+          body: l10n.bottleRightBody('$name $strength'.trim()),
           yes: l10n.takenButton,
           key: const Key('bottleRight'),
         );

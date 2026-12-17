@@ -235,4 +235,39 @@ void main() {
       expect(s.add(BottleVerdict.match), isNull);
     });
   });
+
+  group('token candidates', () {
+    test('amounts stay whole; words in order without repeats', () {
+      expect(
+        LabelMatcher.tokenCandidates(
+          'NATUREX Vitamin D3\n1000 IU per softgel\nVITAMIN D3 1000IU\n90 softgels',
+        ),
+        [
+          'NATUREX',
+          'Vitamin',
+          'D3',
+          '1000 IU',
+          'per',
+          'softgel',
+          '90',
+          'softgels',
+        ],
+      );
+    });
+
+    test('single characters and punctuation are left out', () {
+      expect(LabelMatcher.tokenCandidates('B - 12 / * x'), ['12']);
+    });
+
+    test('tapped candidates match the same bottle again', () {
+      const label = 'Omega-3 Fish Oil\n1,000 mg';
+      final tokens = LabelMatcher.tokenCandidates(label);
+      expect(tokens, ['Omega-3', 'Fish', 'Oil', '1,000 mg']);
+      expect(LabelMatcher.tappedWords(label, tokens), isTrue);
+      expect(
+        LabelMatcher.tappedWords('Omega-3 Fish Oil 500 mg', tokens),
+        isFalse,
+      );
+    });
+  });
 }
