@@ -46,5 +46,7 @@
   "setupButton": "تفعيل التذكيرات",
   "historyTitle": "السجل",
   "historyEmpty": "لا توجد جرعات سابقة بعد.",
-  "statusNotRecorded": "لم يُسجَّل"
+  "statusNotRecorded": "لم يُسجَّل",
+  "reminderSnooze": "ذكّرني بعد 10 دقائق",
+  "reminderUnsure": "لست متأكدًا"
 }

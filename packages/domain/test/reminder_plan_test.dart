@@ -8,6 +8,7 @@ ReminderSlot slot(
   DateTime? at,
   Duration window = const Duration(hours: 2),
   Priority priority = Priority.normal,
+  DateTime? snoozedUntil,
 }) {
   final s = at ?? t8;
   return ReminderSlot(
@@ -16,6 +17,7 @@ ReminderSlot slot(
     scheduledAt: s,
     expiresAt: s.add(window),
     priority: priority,
+    snoozedUntil: snoozedUntil,
   );
 }
 
@@ -105,5 +107,57 @@ void main() {
       isTrue,
     );
     expect(plan.scheduledThrough!.isAfter(plan.reminders.last.at), isTrue);
+  });
+
+  group('snooze', () {
+    final now = t8.add(const Duration(minutes: 2));
+    final until = now.add(ReminderPolicy.snoozeLength);
+
+    test('rings again at the snooze time; earlier follow-ups wait', () {
+      final plan = planReminders([
+        slot('A', priority: Priority.high, snoozedUntil: until),
+      ], now: now);
+      expect(plan.reminders.map((r) => (r.at, r.ring)), [
+        (until, true),
+        (t8.add(const Duration(minutes: 20)), false),
+        (t8.add(const Duration(minutes: 30)), false),
+      ]);
+    });
+
+    test('normal priority keeps its later follow-up', () {
+      final plan = planReminders([slot('A', snoozedUntil: until)], now: now);
+      expect(plan.reminders.map((r) => (r.at, r.ring)), [
+        (until, true),
+        (t8.add(const Duration(minutes: 30)), false),
+      ]);
+    });
+
+    test('a snooze that has passed changes nothing', () {
+      final later = t8.add(const Duration(minutes: 20));
+      final plan = planReminders([slot('A', snoozedUntil: until)], now: later);
+      expect(plan.reminders.map((r) => (r.at, r.ring)), [
+        (t8.add(const Duration(minutes: 30)), false),
+      ]);
+    });
+
+    test('a snooze at or past the window end is ignored', () {
+      final plan = planReminders([
+        slot(
+          'A',
+          window: const Duration(minutes: 10),
+          snoozedUntil: t8.add(const Duration(minutes: 10)),
+        ),
+      ], now: now);
+      expect(plan.reminders, isEmpty);
+    });
+
+    test('a snoozed dose joins others due at the same instant', () {
+      final plan = planReminders([
+        slot('B', snoozedUntil: until),
+        slot('A', at: until),
+      ], now: now);
+      expect(plan.reminders.first.itemNames, ['A', 'B']);
+      expect(plan.reminders.first.ring, isTrue);
+    });
   });
 }

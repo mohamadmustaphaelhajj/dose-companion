@@ -32,9 +32,18 @@ class FakeNotifications implements NotificationGateway {
   @override
   Future<ReminderHealth> health() async => current;
   var initialized = false;
+  ReminderLabels? labels;
+  ReminderActionHandler? onAction;
 
   @override
-  Future<void> init() async => initialized = true;
+  Future<void> init(
+    ReminderLabels labels, {
+    ReminderActionHandler? onAction,
+  }) async {
+    initialized = true;
+    this.labels = labels;
+    this.onAction = onAction;
+  }
 
   @override
   Future<bool> requestPermissions() async {

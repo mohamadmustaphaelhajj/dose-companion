@@ -46,5 +46,7 @@
   "setupButton": "Activer les rappels",
   "historyTitle": "Historique",
   "historyEmpty": "Aucune dose passée pour l’instant.",
-  "statusNotRecorded": "Non enregistré"
+  "statusNotRecorded": "Non enregistré",
+  "reminderSnooze": "Rappel dans 10 min",
+  "reminderUnsure": "Je ne suis pas sûr(e)"
 }

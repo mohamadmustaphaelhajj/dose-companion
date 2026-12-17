@@ -2,15 +2,46 @@ import 'package:domain/domain.dart';
 
 import '../app/today.dart';
 
-/// Text for a reminder, in the patient's language.
-typedef ReminderText = ({String title, String body});
+/// Text for a reminder and its buttons, in the patient's language.
+typedef ReminderText = ({
+  String title,
+  String body,
+  String snooze,
+  String unsure,
+});
 
 /// Whether this phone can deliver reminders (spec 7.3 device health).
 typedef ReminderHealth = ({bool notifications, bool exactAlarms});
 
+/// Button labels on a reminder, in the patient's language.
+typedef ReminderLabels = ({String snooze, String unsure});
+
+/// Called when the person taps a reminder button while the app is running.
+typedef ReminderActionHandler = Future<void> Function(
+  String actionId,
+  List<String> slotKeys,
+);
+
+/// Reminder buttons (spec 7.2). There is deliberately no "Taken" button: a
+/// take is recorded in the app, after any early or recent-dose question, and
+/// no button suggests taking another dose.
+abstract final class ReminderActions {
+  static const snooze = 'snooze';
+  static const unsure = 'unsure';
+
+  /// Slot keys travel in the notification payload, one per line.
+  static String payload(List<String> slotKeys) => slotKeys.join('\n');
+  static List<String> slotKeys(String? payload) => [
+    for (final key in (payload ?? '').split('\n'))
+      if (key.isNotEmpty) key,
+  ];
+}
+
 /// Where reminders go: the platform's local notifications, or a fake in tests.
 abstract interface class NotificationGateway {
-  Future<void> init();
+  /// Sets up channels and buttons. [onAction] receives button taps that
+  /// reach the running app; other taps go to the background handler.
+  Future<void> init(ReminderLabels labels, {ReminderActionHandler? onAction});
 
   /// Asks for notification and exact-alarm permission; true when allowed.
   Future<bool> requestPermissions();
@@ -44,4 +75,26 @@ class ReminderService {
     }
     return plan;
   }
+}
+
+/// Applies a reminder button to each dose in the notification. Returns true
+/// when anything changed, so the caller re-plans reminders.
+Future<bool> applyReminderAction(
+  TodayService today,
+  String actionId,
+  List<String> slotKeys,
+  DateTime now,
+) async {
+  var changed = false;
+  for (final key in slotKeys) {
+    final entry = await today.entryFor(key, now);
+    if (entry == null) continue;
+    switch (actionId) {
+      case ReminderActions.unsure:
+        changed = await today.recordUnsure(entry, now) || changed;
+      case ReminderActions.snooze:
+        changed = await today.snooze(entry, now) != null || changed;
+    }
+  }
+  return changed;
 }

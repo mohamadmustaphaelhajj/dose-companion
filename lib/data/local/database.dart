@@ -20,8 +20,14 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// On-device database file. Excluded from backups by the Android manifest.
-  factory AppDatabase.open() =>
-      AppDatabase(driftDatabase(name: 'dose_companion'));
+  /// Shared across isolates, because reminder buttons write from a
+  /// background isolate while the app may be open.
+  factory AppDatabase.open() => AppDatabase(
+    driftDatabase(
+      name: 'dose_companion',
+      native: const DriftNativeOptions(shareAcrossIsolates: true),
+    ),
+  );
 
   @override
   int get schemaVersion => 1;

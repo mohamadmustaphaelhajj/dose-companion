@@ -99,6 +99,27 @@ void main() {
     expect(find.text('Due'), findsOneWidget);
   });
 
+  testWidgets('reminder buttons while the app is open', (tester) async {
+    await pump(tester);
+    expect(notifications.labels, (
+      snooze: 'Snooze 10 min',
+      unsure: "I'm not sure",
+    ));
+    await addMedication(tester, 'Fictionol');
+    final ring = notifications.scheduled.first;
+    expect(ring.$2.snooze, 'Snooze 10 min');
+
+    clock.now = DateTime.utc(2026, 12, 16, 13, 1); // 08:01 Toronto
+    await tester.runAsync(
+      () => notifications.onAction!('unsure', ring.$1.slotKeys),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Not sure'), findsOneWidget);
+    // Unsure is never taken, and that dose's reminders stop.
+    expect(find.byKey(const Key('takenButton')), findsOneWidget);
+    expect(notifications.scheduled.first.$1.at, DateTime.utc(2026, 12, 17, 13));
+  });
+
   testWidgets('taking early asks, and cancel records nothing', (tester) async {
     await pump(tester);
     await addMedication(tester, 'Fictionol');

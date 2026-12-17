@@ -4,6 +4,7 @@ import 'package:domain/domain.dart' show PlannedReminder, Zones;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import 'background.dart';
 import 'reminder_service.dart';
 
 /// flutter_local_notifications implementation of [NotificationGateway].
@@ -31,18 +32,45 @@ class LocalNotificationsGateway implements NotificationGateway {
     importance: Importance.high,
   );
 
+  /// iOS shows buttons through a category registered at start-up.
+  static const _iosCategory = 'dose';
+
   @override
-  Future<void> init() async {
+  Future<void> init(
+    ReminderLabels labels, {
+    ReminderActionHandler? onAction,
+  }) async {
     Zones.init();
     await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      settings: InitializationSettings(
+        android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
           requestSoundPermission: false,
+          notificationCategories: [
+            DarwinNotificationCategory(
+              _iosCategory,
+              actions: [
+                DarwinNotificationAction.plain(
+                  ReminderActions.snooze,
+                  labels.snooze,
+                ),
+                DarwinNotificationAction.plain(
+                  ReminderActions.unsure,
+                  labels.unsure,
+                ),
+              ],
+            ),
+          ],
         ),
       ),
+      onDidReceiveNotificationResponse: (response) async {
+        final action = response.actionId;
+        if (action == null || action.isEmpty || onAction == null) return;
+        await onAction(action, ReminderActions.slotKeys(response.payload));
+      },
+      onDidReceiveBackgroundNotificationResponse: onReminderActionInBackground,
     );
     final android = _android;
     await android?.createNotificationChannel(ringChannel);
@@ -110,7 +138,7 @@ class LocalNotificationsGateway implements NotificationGateway {
       title: text.title,
       body: text.body,
       scheduledDate: tz.TZDateTime.from(r.at, tz.UTC),
-      payload: r.slotKeys.join('\n'),
+      payload: ReminderActions.payload(r.slotKeys),
       androidScheduleMode: AndroidScheduleMode.alarmClock,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
@@ -127,10 +155,15 @@ class LocalNotificationsGateway implements NotificationGateway {
               ? AudioAttributesUsage.alarm
               : AudioAttributesUsage.notification,
           visibility: NotificationVisibility.public,
+          actions: [
+            AndroidNotificationAction(ReminderActions.snooze, text.snooze),
+            AndroidNotificationAction(ReminderActions.unsure, text.unsure),
+          ],
         ),
         iOS: const DarwinNotificationDetails(
           interruptionLevel: InterruptionLevel.timeSensitive,
           presentSound: true,
+          categoryIdentifier: _iosCategory,
         ),
       ),
     );

@@ -22,8 +22,9 @@ CI runs the same on every push, plus gitleaks and an Android debug build.
 | 2026-12-16 | Today and Add medication: patient set-up, item + schedule saved and read back, Today order and status (due, missed after 2 h, skipped, archived), take / refuse second take / undo / take again, early-take question, recent-dose warning that can proceed; widget flows for add, take, undo, early cancel/confirm, required name, Arabic RTL at 200% text | 37 app tests passed in total | Cloud container, Flutter 3.50.3 |
 | 2026-12-16 | Backend (Supabase, Postgres 17): invite code format and hash-only storage, patient and caregiver redeem, single use, case-insensitive codes, outsider cannot read or write any table or create invites, patient cannot write caregiver records, append-only journal (no update/delete), two-device takes both kept, removal revokes access at once, expired codes refused, 5-failure throttle | All passed, rolled back | Live project, ca-central-1 |
 | 2026-12-16 | App: language switching EN/FR/AR, RTL, 200% text scale, device-language default | 5 passed | Cloud container, Flutter 3.50.3 |
+| 2026-12-17 | Reminder buttons: snooze rings again 10 min later without crossing the window end, earlier follow-ups wait, later ones stay, old snoozes cleaned up; "I'm not sure" records unsure (never taken) for every dose in a grouped reminder, stops its reminders, ignores taken or stale doses; foreground button handling in the app | 116 domain + 53 app tests passed | Cloud container, Flutter 3.50.3 |
 
-Not yet tested: anything on a phone. Device and manual acceptance checks start with the first installable builds.
+Not yet tested: anything on a phone, including reminder buttons tapped while the app is closed (they run in a background isolate). Device and manual acceptance checks start with the first installable builds.
 
 ## Known Android reminder limits (from the pilot)
 

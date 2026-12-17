@@ -19,8 +19,12 @@ void main() {
   late ReminderService service;
   late LocalPatient patient;
 
-  ReminderText text(PlannedReminder r) =>
-      (title: r.ring ? 'ring' : 'follow', body: r.itemNames.join(', '));
+  ReminderText text(PlannedReminder r) => (
+    title: r.ring ? 'ring' : 'follow',
+    body: r.itemNames.join(', '),
+    snooze: 'snooze',
+    unsure: 'unsure',
+  );
 
   setUp(() async {
     db = memoryDb();
@@ -51,7 +55,8 @@ void main() {
     expect(plan.reminders.length, 28);
     final first = fake.scheduled.first;
     expect(first.$1.at, toronto(16, 8));
-    expect(first.$2, (title: 'ring', body: 'A, B'));
+    expect(first.$2.body, 'A, B');
+    expect(first.$2.title, 'ring');
     expect(fake.scheduled[1].$2.title, 'follow');
     expect(plan.scheduledThrough, isNull);
   });
@@ -92,5 +97,122 @@ void main() {
     final plan = await service.refresh(toronto(16, 5), text, cap: 60);
     expect(fake.scheduled.length, 60);
     expect(plan.scheduledThrough, isNotNull);
+  });
+
+  group('reminder buttons', () {
+    Future<List<String>> ringKeys() async {
+      await service.refresh(toronto(16, 7), text);
+      return fake.scheduled.first.$1.slotKeys;
+    }
+
+    test('payload round-trips the slot keys', () {
+      final keys = ['a|v1|2026-12-16|08:00|0', 'b|v1|2026-12-16|08:00|0'];
+      expect(ReminderActions.slotKeys(ReminderActions.payload(keys)), keys);
+      expect(ReminderActions.slotKeys(null), isEmpty);
+    });
+
+    test('"I\'m not sure" records unsure for every dose in it', () async {
+      await add('A', const [LocalTime(8, 0)]);
+      await add('B', const [LocalTime(8, 0)]);
+      final keys = await ringKeys();
+      final now = toronto(16, 8, 1);
+      final changed = await applyReminderAction(
+        today,
+        ReminderActions.unsure,
+        keys,
+        now,
+      );
+      expect(changed, isTrue);
+      final entries = await today.entries(now);
+      expect(entries.map((e) => e.state.status), [
+        DoseStatus.unsure,
+        DoseStatus.unsure,
+      ]);
+      // Never recorded as taken, and reminders for those doses stop.
+      expect(entries.every((e) => e.state.takenAt == null), isTrue);
+      await service.refresh(now, text);
+      expect(fake.scheduled.first.$1.at, toronto(17, 8));
+      // A second tap changes nothing.
+      expect(
+        await applyReminderAction(today, ReminderActions.unsure, keys, now),
+        isFalse,
+      );
+    });
+
+    test('"I\'m not sure" leaves a taken dose alone', () async {
+      await add('A', const [LocalTime(8, 0)]);
+      final keys = await ringKeys();
+      final entry = (await today.entries(toronto(16, 8))).single;
+      await today.recordTaken(entry, toronto(16, 8));
+      expect(
+        await applyReminderAction(
+          today,
+          ReminderActions.unsure,
+          keys,
+          toronto(16, 8, 1),
+        ),
+        isFalse,
+      );
+      final after = (await today.entries(toronto(16, 8, 1))).single;
+      expect(after.state.status, DoseStatus.taken);
+    });
+
+    test('snooze rings again 10 minutes later, follow-up kept', () async {
+      await add('A', const [LocalTime(8, 0)]);
+      final keys = await ringKeys();
+      final now = toronto(16, 8, 2);
+      expect(
+        await applyReminderAction(today, ReminderActions.snooze, keys, now),
+        isTrue,
+      );
+      final plan = await service.refresh(now, text);
+      expect(plan.reminders.take(2).map((r) => (r.at, r.ring)), [
+        (toronto(16, 8, 12), true),
+        (toronto(16, 8, 30), false),
+      ]);
+      // The dose itself is still due: snoozing records nothing.
+      final entry = (await today.entries(now)).single;
+      expect(entry.state.status, DoseStatus.pending);
+    });
+
+    test('snooze is not offered past the window end', () async {
+      await add('A', const [LocalTime(8, 0)]);
+      final keys = await ringKeys();
+      expect(
+        await applyReminderAction(
+          today,
+          ReminderActions.snooze,
+          keys,
+          toronto(16, 9, 55),
+        ),
+        isFalse,
+      );
+    });
+
+    test('old snoozes are cleaned up', () async {
+      await add('A', const [LocalTime(8, 0)]);
+      final keys = await ringKeys();
+      await applyReminderAction(
+        today,
+        ReminderActions.snooze,
+        keys,
+        toronto(16, 8, 2),
+      );
+      expect(await repo.snoozes(toronto(16, 8, 5)), hasLength(1));
+      expect(await repo.snoozes(toronto(16, 8, 20)), isEmpty);
+      expect(await repo.snoozes(toronto(16, 8, 5)), isEmpty);
+    });
+
+    test('unknown or stale slot keys are ignored', () async {
+      await add('A', const [LocalTime(8, 0)]);
+      expect(
+        await applyReminderAction(today, ReminderActions.unsure, [
+          'nope',
+          'missing|v1|2026-12-16|08:00|0',
+          'x|v1|not-a-date|08:00|0',
+        ], toronto(16, 8)),
+        isFalse,
+      );
+    });
   });
 }

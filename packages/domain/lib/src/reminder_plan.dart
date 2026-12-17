@@ -9,12 +9,17 @@ final class ReminderSlot {
     required this.scheduledAt,
     required this.expiresAt,
     this.priority = Priority.normal,
+    this.snoozedUntil,
   });
   final String slotKey;
   final String itemName;
   final DateTime scheduledAt;
   final DateTime expiresAt;
   final Priority priority;
+
+  /// Set when the person tapped "Snooze": nothing is delivered before this
+  /// instant, and the snoozed reminder rings again (spec 7.2).
+  final DateTime? snoozedUntil;
 }
 
 /// One local notification to schedule. Doses due at the same instant share
@@ -68,10 +73,17 @@ ReminderPlan planReminders(
   for (final slot in slots) {
     final limit = ReminderPolicy.deliveryLimit(slot.priority);
     final interval = ReminderPolicy.repeatInterval(slot.priority);
+    final snooze = slot.snoozedUntil;
+    final snoozed =
+        snooze != null &&
+        snooze.isAfter(now) &&
+        snooze.isBefore(slot.expiresAt);
+    if (snoozed) (byInstant[(snooze, true)] ??= []).add(slot);
     for (var k = 0; k < limit; k++) {
       final at = slot.scheduledAt.add(interval * k);
       if (!at.isBefore(slot.expiresAt)) break;
       if (at.isBefore(now)) continue;
+      if (snoozed && !at.isAfter(snooze)) continue;
       (byInstant[(at, k == 0)] ??= []).add(slot);
     }
   }
