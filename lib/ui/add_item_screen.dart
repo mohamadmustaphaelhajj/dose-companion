@@ -13,6 +13,7 @@ import 'live_scan_screen.dart';
 import '../data/local/care_repository.dart';
 import '../data/local/database.dart' show ItemRow;
 import '../l10n/generated/app_localizations.dart';
+import 'mark_photo_screen.dart';
 import 'today_screen.dart' show formatLocalTime, showReadFailure;
 
 /// Manual entry: a name, an optional strength, reminder times, which days,
@@ -86,6 +87,10 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   var _words = const <String>[];
   final _tapped = <String>[];
   String? _wordsError;
+
+  /// The name as read from a line the person marked on a photo.
+  String? _markedName;
+  String? _markedStrength;
 
   /// Once the person types a name, tapping words no longer fills it.
   var _nameTyped = false;
@@ -167,12 +172,22 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
                     onPressed: _saving ? null : () => _scan(another: true),
                   ),
                 ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  key: const Key('markOnPhoto'),
+                  icon: const Icon(Icons.highlight_alt),
+                  label: Text(l10n.markOnPhoto),
+                  onPressed: _saving ? null : _markOnPhoto,
+                ),
+              ),
               if (_draft case final draft?)
                 _DraftCard(
                   draft: draft,
                   din: _din,
                   dinLooking: _dinLooking,
                   strength: _strength.text,
+                  name: _name.text,
                 ),
               if (_vitamin && _words.isNotEmpty)
                 _WordsCard(
@@ -189,8 +204,11 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
               enabled: widget.editing == null,
               textCapitalization: TextCapitalization.words,
               maxLength: 120,
-              decoration: InputDecoration(labelText: l10n.nameLabel),
-              onChanged: (_) => _nameTyped = true,
+              decoration: _highlight(
+                InputDecoration(labelText: l10n.nameLabel),
+                _source(_name.text, _markedName, _draft?.name),
+              ),
+              onChanged: (_) => setState(() => _nameTyped = true),
               validator: (v) =>
                   (v ?? '').trim().isEmpty ? l10n.nameRequired : null,
             ),
@@ -198,14 +216,15 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
               key: const Key('strengthField'),
               controller: _strength,
               // Re-check the DIN hint as the strength is corrected.
-              onChanged: (_) {
-                if (_din != null) setState(() {});
-              },
+              onChanged: (_) => setState(() {}),
               enabled: widget.editing == null,
               maxLength: 80,
-              decoration: InputDecoration(
-                labelText: l10n.strengthLabel,
-                hintText: l10n.strengthHint,
+              decoration: _highlight(
+                InputDecoration(
+                  labelText: l10n.strengthLabel,
+                  hintText: l10n.strengthHint,
+                ),
+                _source(_strength.text, _markedStrength, _draft?.strength),
               ),
             ),
             if (_pattern != SchedulePattern.asNeeded) ...[
@@ -456,6 +475,8 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   /// unclear timing is left for the person to choose (spec 9.5).
   void _setKind(String kind) => setState(() {
     _kind = kind;
+    _markedName = null;
+    _markedStrength = null;
     _sides.clear();
     _draft = null;
     _din = null;
@@ -534,6 +555,58 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
       return;
     }
     if (text == null || !mounted) return;
+    final before = _draft;
+    final wordsBefore = _words.length;
+    _useText(text, another: another);
+    if (another && _nothingNew(before, wordsBefore)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          key: const Key('sideNoChange'),
+          content: Text(AppLocalizations.of(context).scanSideNoChange),
+        ),
+      );
+    }
+  }
+
+  /// Whether another side of the label added nothing to what was read.
+  bool _nothingNew(LabelDraft? before, int wordsBefore) {
+    if (_vitamin) return _words.length == wordsBefore;
+    final now = _draft;
+    return before != null &&
+        now != null &&
+        now.name == before.name &&
+        now.strength == before.strength &&
+        // Later sides can run on into the directions; only directions where
+        // there were none count as new.
+        (before.directions != null || now.directions == null) &&
+        now.din == before.din &&
+        _sameTiming(before.timing, now.timing);
+  }
+
+  /// Says where a filled field came from, until the person changes it, so
+  /// they know to check it (spec 9.5).
+  String? _source(String text, String? marked, String? read) {
+    final t = text.trim();
+    if (t.isEmpty) return null;
+    final l10n = AppLocalizations.of(context);
+    if (t == marked) return l10n.fromMarkedLine;
+    if (t == read) return l10n.fromLabelCheck;
+    return null;
+  }
+
+  InputDecoration _highlight(InputDecoration decoration, String? source) {
+    if (source == null) return decoration;
+    final colors = Theme.of(context).colorScheme;
+    return decoration.copyWith(
+      helperText: source,
+      filled: true,
+      fillColor: colors.primaryContainer.withValues(alpha: 0.5),
+      prefixIcon: const Icon(Icons.document_scanner_outlined),
+    );
+  }
+
+  /// Fills the form from the text of one side of the label.
+  void _useText(String text, {required bool another}) {
     if (!another) _sides.clear();
     _sides.add(text);
     final combined = _sides.join('\n');
@@ -704,6 +777,65 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     });
   }
 
+  /// The person marks the name and strength (or a vitamin's words) on a
+  /// photo (spec 9.1 step 3). The whole photo is read as usual first; what
+  /// was marked then wins. The photo stays in memory only.
+  Future<void> _markOnPhoto() async {
+    final l10n = AppLocalizations.of(context);
+    final MarkablePhoto? photo;
+    try {
+      photo = await ref.read(labelScannerProvider).takeMarkablePhoto();
+    } on LabelReadException catch (e) {
+      if (mounted) showReadFailure(context, e);
+      return;
+    }
+    if (photo == null) return;
+    if (!mounted || photo.lines.isEmpty) {
+      unawaited(photo.dispose());
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            key: const Key('markNothing'),
+            content: Text(l10n.markNothing),
+          ),
+        );
+      }
+      return;
+    }
+    final text = photo.text;
+    final vitamin = _vitamin;
+    final result = await Navigator.of(context).push<MarkResult>(
+      MaterialPageRoute(
+        builder: (_) => MarkPhotoScreen(photo: photo!, vitamin: vitamin),
+      ),
+    );
+    if (result == null || !mounted) return;
+    _useText(text, another: _draft != null || _words.isNotEmpty);
+    setState(() {
+      if (vitamin) {
+        _words = [
+          ..._words,
+          for (final w in result.words)
+            if (!_words.contains(w)) w,
+        ];
+        for (final w in result.words) {
+          if (!_tapped.contains(w)) _tapped.add(w);
+        }
+        _wordsError = null;
+        if (!_nameTyped) _name.text = _tapped.join(' ');
+        return;
+      }
+      if (result.name case final name?) {
+        _name.text = name;
+        _markedName = name;
+      }
+      if (result.strength case final strength?) {
+        _strength.text = strength;
+        _markedStrength = strength;
+      }
+    });
+  }
+
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
     final validName = _form.currentState!.validate();
@@ -728,7 +860,11 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
       kind: _kind,
       tokens: _vitamin ? List.of(_tapped) : const [],
       aliases: [
-        for (final n in _din?.names ?? const <String>[])
+        for (final n in {
+          ...?_din?.names,
+          // How the phone read a marked name, if the person corrected it.
+          ?_markedName,
+        })
           if (n.toLowerCase() != _name.text.trim().toLowerCase()) n,
       ],
     );
@@ -952,7 +1088,21 @@ class _DraftCard extends StatelessWidget {
     required this.din,
     required this.dinLooking,
     required this.strength,
+    required this.name,
   });
+
+  /// The name as it stands in the form.
+  final String name;
+
+  /// What the label didn't give and the form still lacks.
+  String? _missing(AppLocalizations l10n) {
+    if (draft.name == null && name.trim().isEmpty) return l10n.scanMissingName;
+    if (draft.strength == null && strength.trim().isEmpty) {
+      return l10n.scanMissingStrength;
+    }
+    return null;
+  }
+
   final LabelDraft draft;
   final DinProduct? din;
   final bool dinLooking;
@@ -980,6 +1130,15 @@ class _DraftCard extends StatelessWidget {
               ? [Text(l10n.scanNothing, style: theme.textTheme.bodyLarge)]
               : [
                   Text(l10n.scanFromLabel, style: theme.textTheme.titleMedium),
+                  if (_missing(l10n) case final missing?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        missing,
+                        key: const Key('scanMissing'),
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                    ),
                   if (draft.directions case final directions?) ...[
                     const SizedBox(height: 8),
                     Text(

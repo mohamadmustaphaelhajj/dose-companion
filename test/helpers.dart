@@ -380,6 +380,24 @@ class FakeLabelScanner implements LabelScanner {
   /// When set, reading fails with this reason.
   String? failure;
 
+  /// What "Mark on a photo" returns.
+  MarkablePhoto? markable;
+  var markDisposed = 0;
+
+  @override
+  Future<MarkablePhoto?> takeMarkablePhoto() async {
+    reads++;
+    if (failure case final f?) throw LabelReadException(f);
+    final m = markable;
+    if (m == null) return null;
+    return MarkablePhoto(
+      path: m.path,
+      size: m.size,
+      lines: m.lines,
+      onDispose: () async => markDisposed++,
+    );
+  }
+
   @override
   Future<String?> readLabel() async {
     reads++;
