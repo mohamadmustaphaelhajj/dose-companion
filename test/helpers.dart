@@ -24,6 +24,13 @@ AppDatabase memoryDb() {
 class FakeNotifications implements NotificationGateway {
   final scheduled = <(PlannedReminder, ReminderText)>[];
   var permissionAsked = 0;
+  ReminderHealth current = (notifications: true, exactAlarms: true);
+
+  /// What permission the person grants when asked.
+  ReminderHealth grantOnAsk = (notifications: true, exactAlarms: true);
+
+  @override
+  Future<ReminderHealth> health() async => current;
   var initialized = false;
 
   @override
@@ -32,7 +39,8 @@ class FakeNotifications implements NotificationGateway {
   @override
   Future<bool> requestPermissions() async {
     permissionAsked++;
-    return true;
+    current = grantOnAsk;
+    return current.notifications;
   }
 
   @override

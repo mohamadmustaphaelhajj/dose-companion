@@ -5,12 +5,18 @@ import '../app/today.dart';
 /// Text for a reminder, in the patient's language.
 typedef ReminderText = ({String title, String body});
 
+/// Whether this phone can deliver reminders (spec 7.3 device health).
+typedef ReminderHealth = ({bool notifications, bool exactAlarms});
+
 /// Where reminders go: the platform's local notifications, or a fake in tests.
 abstract interface class NotificationGateway {
   Future<void> init();
 
   /// Asks for notification and exact-alarm permission; true when allowed.
   Future<bool> requestPermissions();
+
+  /// Current permission state, checked without prompting.
+  Future<ReminderHealth> health();
   Future<void> cancelAll();
   Future<void> schedule(PlannedReminder reminder, ReminderText text);
 }

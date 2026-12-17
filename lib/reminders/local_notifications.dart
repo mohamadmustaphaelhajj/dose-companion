@@ -82,6 +82,24 @@ class LocalNotificationsGateway implements NotificationGateway {
   }
 
   @override
+  Future<ReminderHealth> health() async {
+    if (Platform.isIOS) {
+      final ios = _plugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >();
+      final options = await ios?.checkPermissions();
+      return (notifications: options?.isEnabled ?? false, exactAlarms: true);
+    }
+    final android = _android;
+    if (android == null) return (notifications: false, exactAlarms: false);
+    return (
+      notifications: await android.areNotificationsEnabled() ?? false,
+      exactAlarms: await android.canScheduleExactNotifications() ?? false,
+    );
+  }
+
+  @override
   Future<void> cancelAll() => _plugin.cancelAll();
 
   @override

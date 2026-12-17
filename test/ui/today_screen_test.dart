@@ -9,14 +9,14 @@ void main() {
   late TestClock clock;
   late FakeNotifications notifications;
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {FakeNotifications? fake}) async {
     tester.platformDispatcher.localesTestValue = const [Locale('en')];
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     final db = memoryDb();
     addTearDown(db.close);
     // 2026-12-16 06:00 in Toronto.
     clock = TestClock(DateTime.utc(2026, 12, 16, 11));
-    notifications = FakeNotifications();
+    notifications = fake ?? FakeNotifications();
     await tester.pumpWidget(
       ProviderScope(
         overrides: testOverrides(db, clock, notifications),
@@ -47,6 +47,25 @@ void main() {
     expect(notifications.initialized, isTrue);
     expect(notifications.permissionAsked, 1);
     expect(notifications.scheduled, isEmpty);
+  });
+
+  testWidgets('setup card appears when reminders are blocked', (tester) async {
+    final fake = FakeNotifications()
+      ..grantOnAsk = (notifications: false, exactAlarms: false);
+    await pump(tester, fake: fake);
+    expect(find.byKey(const Key('reminderSetupCard')), findsOneWidget);
+    expect(find.textContaining('Allow notifications'), findsOneWidget);
+    expect(find.textContaining('Allow alarms'), findsOneWidget);
+    fake.grantOnAsk = (notifications: true, exactAlarms: true);
+    await tester.tap(find.byKey(const Key('setupButton')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('reminderSetupCard')), findsNothing);
+    expect(fake.permissionAsked, 2);
+  });
+
+  testWidgets('no setup card when reminders work', (tester) async {
+    await pump(tester);
+    expect(find.byKey(const Key('reminderSetupCard')), findsNothing);
   });
 
   testWidgets('a name is required', (tester) async {

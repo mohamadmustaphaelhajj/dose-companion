@@ -76,3 +76,8 @@ final remindersRefresherProvider =
       (ref) =>
           (l10n) => refreshReminders(ref, l10n),
     );
+
+/// Reminder permission state for the setup card. Invalidate after asking.
+final reminderHealthProvider = FutureProvider<ReminderHealth>(
+  (ref) => ref.watch(notificationGatewayProvider).health(),
+);

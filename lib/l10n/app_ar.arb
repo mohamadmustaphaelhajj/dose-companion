@@ -39,5 +39,9 @@
   "save": "حفظ",
   "meName": "أنا",
   "reminderTitle": "حان وقت دوائك",
-  "reminderFollowUpTitle": "لم يُسجَّل بعد"
+  "reminderFollowUpTitle": "لم يُسجَّل بعد",
+  "setupTitle": "لا يمكن للتذكيرات الوصول إليك",
+  "setupNotifications": "اسمح بالإشعارات حتى يذكّرك Dose Companion في الوقت المحدد.",
+  "setupAlarms": "اسمح بالمنبّهات حتى تصل التذكيرات في موعدها تمامًا.",
+  "setupButton": "تفعيل التذكيرات"
 }

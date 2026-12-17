@@ -39,5 +39,9 @@
   "save": "Enregistrer",
   "meName": "Moi",
   "reminderTitle": "C’est l’heure de votre médicament",
-  "reminderFollowUpTitle": "Pas encore enregistré"
+  "reminderFollowUpTitle": "Pas encore enregistré",
+  "setupTitle": "Les rappels ne peuvent pas vous joindre",
+  "setupNotifications": "Autorisez les notifications pour que Dose Companion vous rappelle à l’heure.",
+  "setupAlarms": "Autorisez les alarmes pour que les rappels arrivent à l’heure exacte.",
+  "setupButton": "Activer les rappels"
 }
