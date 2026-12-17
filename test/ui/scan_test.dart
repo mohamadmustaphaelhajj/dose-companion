@@ -46,6 +46,15 @@ void main() {
   }
 
   Future<void> scan(WidgetTester tester) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('scanLabel')),
+      -200,
+      scrollable: formScrollable(),
+    );
+    await tester.ensureVisible(find.byKey(const Key('scanLabel')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('scanLabel')));
     await tester.pumpAndSettle();
   }
@@ -363,6 +372,11 @@ void main() {
       scanner = FakeLabelScanner('DIN 02345678\nTake 1 tablet daily');
       await openAdd(tester, din: FakeDinLookup({'02345678': product}));
       await scan(tester);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('strengthField')),
+        200,
+        scrollable: formScrollable(),
+      );
       expect(field(tester, 'nameField'), 'Fictionol');
       expect(field(tester, 'strengthField'), '2.5 mg');
 
@@ -370,6 +384,75 @@ void main() {
       await scan(tester);
       expect(find.byKey(const Key('dinFound')), findsNothing);
       expect(find.byKey(const Key('dinMismatch')), findsNothing);
+    });
+  });
+
+  group('another side of the label', () {
+    Future<void> more(WidgetTester tester) async {
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('scanMore')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('scanMore')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('directions on the back are read with the front', (
+      tester,
+    ) async {
+      scanner = FakeLabelScanner('FICTIONOL 2.5 MG\nDIN 02345678');
+      await openAdd(tester);
+      await scan(tester);
+      expect(find.byKey(const Key('scanChooseTimes')), findsNothing);
+      expect(find.text('Read another side (1 read so far)'), findsOneWidget);
+      scanner.text = 'TAKE 1 TABLET TWICE DAILY\nWITH FOOD';
+      await more(tester);
+      expect(field(tester, 'nameField'), 'Fictionol');
+      expect(field(tester, 'strengthField'), '2.5 mg');
+      expect(find.text('TAKE 1 TABLET TWICE DAILY WITH FOOD'), findsOneWidget);
+      expect(find.text('Read another side (2 read so far)'), findsOneWidget);
+      await showLocked(tester);
+      expect(find.text('Twice a day'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('saveButton')));
+      await tester.pumpAndSettle();
+      final row = (await CareRepository(db).itemRows()).values.single;
+      expect(row.din, '02345678');
+      expect(row.directionsText, 'TAKE 1 TABLET TWICE DAILY WITH FOOD');
+    });
+
+    testWidgets('fields the person changed are kept; four sides at most', (
+      tester,
+    ) async {
+      scanner = FakeLabelScanner(_label);
+      await openAdd(tester);
+      await scan(tester);
+      await tester.enterText(find.byKey(const Key('nameField')), 'Mom’s pill');
+      scanner.text = 'FICTIONOL 2.5 MG\nREFILLS: 2';
+      await more(tester);
+      expect(field(tester, 'nameField'), 'Mom’s pill');
+      await more(tester);
+      await more(tester);
+      expect(find.byKey(const Key('scanMore')), findsNothing);
+      expect(scanner.reads, 4);
+    });
+
+    testWidgets('a vitamin\'s other side adds words and keeps taps', (
+      tester,
+    ) async {
+      scanner = FakeLabelScanner('Vitamin D3\n1000 IU');
+      await openAdd(tester);
+      await tester.tap(find.byKey(const Key('kind-vitamin')));
+      await tester.pumpAndSettle();
+      await scan(tester);
+      await tester.tap(find.widgetWithText(FilterChip, 'D3'));
+      await tester.pumpAndSettle();
+      scanner.text = 'NATUREX softgels';
+      await more(tester);
+      expect(find.widgetWithText(FilterChip, 'NATUREX'), findsOneWidget);
+      final d3 = tester.widget<FilterChip>(
+        find.widgetWithText(FilterChip, 'D3'),
+      );
+      expect(d3.selected, isTrue);
     });
   });
 }
