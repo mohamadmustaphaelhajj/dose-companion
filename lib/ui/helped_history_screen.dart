@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/providers.dart';
 import '../l10n/generated/app_localizations.dart';
-import 'today_screen.dart' show formatInstant, formatLocalTime;
+import 'today_screen.dart' show formatLocalTime, takenText;
 
 /// The last week for someone this phone helps, newest first, read from the
 /// server. Family members see "Missed" where the patient sees
@@ -75,9 +75,7 @@ class HelpedHistoryScreen extends ConsumerWidget {
                             ),
                             title: Text(d.itemName),
                             subtitle: Text(switch (d.state.status) {
-                              DoseStatus.taken => l10n.statusTakenAt(
-                                formatInstant(context, d.state.takenAt!),
-                              ),
+                              DoseStatus.taken => takenText(context, d.state),
                               DoseStatus.skipped => l10n.statusSkipped,
                               DoseStatus.unsure => l10n.statusUnsure,
                               DoseStatus.missed => l10n.statusMissed,

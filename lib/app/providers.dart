@@ -14,6 +14,7 @@ import '../l10n/generated/app_localizations.dart';
 import '../reminders/local_notifications.dart';
 import '../reminders/reminder_service.dart';
 import '../reminders/reminder_text.dart';
+import '../scan/din_lookup.dart';
 import '../scan/label_scanner.dart';
 import '../ui/locale.dart';
 import 'caregiver.dart';
@@ -34,6 +35,9 @@ final repositoryProvider = Provider<CareRepository>(
 final journalProvider = Provider<DoseJournal>(
   (ref) => DoseJournal(ref.watch(databaseProvider)),
 );
+
+/// DIN hint while reviewing a scanned label. Tests override this.
+final dinLookupProvider = Provider<DinLookup>((ref) => HealthCanadaDinLookup());
 
 /// Label reading. Tests override this with a fake.
 final labelScannerProvider = Provider<LabelScanner>(

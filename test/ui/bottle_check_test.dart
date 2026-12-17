@@ -97,6 +97,7 @@ void main() {
     // Taking the pill is still the person's own word.
     expect(recorded.single['evidence'], 'self_reported');
     expect(checkButton(), findsNothing);
+    expect(find.textContaining('· Bottle checked'), findsOneWidget);
   });
 
   testWidgets('another strength of the same medication is flagged', (

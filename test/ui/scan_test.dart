@@ -21,7 +21,7 @@ void main() {
   late AppDatabase db;
   late FakeLabelScanner scanner;
 
-  Future<void> openAdd(WidgetTester tester) async {
+  Future<void> openAdd(WidgetTester tester, {FakeDinLookup? din}) async {
     tester.platformDispatcher.localesTestValue = const [Locale('en')];
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     db = memoryDb();
@@ -35,6 +35,7 @@ void main() {
           null,
           true,
           scanner,
+          din,
         ),
         child: const DoseCompanionApp(),
       ),
@@ -293,5 +294,82 @@ void main() {
     expect(find.byKey(const Key('unlockSchedule')), findsNothing);
     expect(find.byKey(const Key('addTimeButton')), findsNothing);
     expect(find.byTooltip('Remove 8:00 AM'), findsNothing);
+  });
+
+  group('DIN hint', () {
+    const product = DinProduct(
+      din: '02345678',
+      brandName: 'FICTIONOL',
+      ingredients: [
+        DinIngredient(name: 'FICTIONOLOL', strength: '2.5', unit: 'MG'),
+      ],
+    );
+
+    testWidgets('a matching DIN is shown and its names saved as aliases', (
+      tester,
+    ) async {
+      scanner = FakeLabelScanner(_label);
+      final din = FakeDinLookup({'02345678': product});
+      await openAdd(tester, din: din);
+      await scan(tester);
+      expect(din.asked, ['02345678']);
+      expect(
+        find.text(
+          'Health Canada lists this DIN as Fictionol: fictionolol 2.5 mg.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('dinMismatch')), findsNothing);
+      await tester.tap(find.byKey(const Key('saveButton')));
+      await tester.pumpAndSettle();
+      final row = (await CareRepository(db).itemRows()).values.single;
+      expect(row.aliases, '["Fictionolol"]');
+    });
+
+    testWidgets('a strength that disagrees is flagged until corrected', (
+      tester,
+    ) async {
+      scanner = FakeLabelScanner(_label.replaceFirst('2.5 MG', '25 MG'));
+      await openAdd(tester, din: FakeDinLookup({'02345678': product}));
+      await scan(tester);
+      expect(
+        find.text(
+          'The label says 25 mg, but Health Canada lists 2.5 mg for this DIN. '
+          'Please check the strength.',
+        ),
+        findsOneWidget,
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('strengthField')),
+        200,
+        scrollable: formScrollable(),
+      );
+      await tester.enterText(find.byKey(const Key('strengthField')), '2.5 mg');
+      await tester.pumpAndSettle();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('dinFound')),
+        -200,
+        scrollable: formScrollable(),
+      );
+      expect(find.byKey(const Key('dinFound')), findsOneWidget);
+      expect(find.byKey(const Key('dinMismatch')), findsNothing);
+    });
+
+    testWidgets('empty fields are filled; an unknown DIN says nothing', (
+      tester,
+    ) async {
+      scanner = FakeLabelScanner('DIN 02345678\nTake 1 tablet daily');
+      await openAdd(tester, din: FakeDinLookup({'02345678': product}));
+      await scan(tester);
+      expect(field(tester, 'nameField'), 'Fictionol');
+      expect(field(tester, 'strengthField'), '2.5 mg');
+
+      scanner.text = 'DIN 09999999\nTake 1 tablet daily';
+      await scan(tester);
+      expect(find.byKey(const Key('dinFound')), findsNothing);
+      expect(find.byKey(const Key('dinMismatch')), findsNothing);
+    });
   });
 }

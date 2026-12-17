@@ -179,6 +179,13 @@ class _TodayList extends ConsumerWidget {
   }
 }
 
+/// "Taken 8:03 AM", plus "Bottle checked" when the label was matched first.
+String takenText(BuildContext context, SlotState state) {
+  final l10n = AppLocalizations.of(context);
+  final taken = l10n.statusTakenAt(formatInstant(context, state.takenAt!));
+  return state.bottleMatched ? '$taken · ${l10n.bottleChecked}' : taken;
+}
+
 String formatInstant(BuildContext context, DateTime instant) =>
     MaterialLocalizations.of(context)
         .formatTimeOfDay(TimeOfDay.fromDateTime(instant.toLocal()));
@@ -198,9 +205,7 @@ class _DoseCard extends ConsumerWidget {
     final state = entry.state;
     final status = switch (state.status) {
       DoseStatus.pending => l10n.statusDue,
-      DoseStatus.taken => l10n.statusTakenAt(
-        formatInstant(context, state.takenAt!),
-      ),
+      DoseStatus.taken => takenText(context, state),
       DoseStatus.missed => l10n.statusMissed,
       DoseStatus.skipped => l10n.statusSkipped,
       DoseStatus.unsure => l10n.statusUnsure,

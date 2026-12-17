@@ -894,5 +894,34 @@
   "scanBottle": "Photograph the bottle",
   "@scanBottle": {
     "description": "Button: photo of a vitamin bottle"
+  },
+  "bottleChecked": "Bottle checked",
+  "@bottleChecked": {
+    "description": "Shown after a taken time when the bottle label was matched first"
+  },
+  "dinLooking": "Checking the DIN with Health Canada…",
+  "@dinLooking": {
+    "description": "Shown while the DIN lookup runs"
+  },
+  "dinFound": "Health Canada lists this DIN as {product}.",
+  "@dinFound": {
+    "description": "What the DIN lookup found",
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "dinMismatch": "The label says {label}, but Health Canada lists {listed} for this DIN. Please check the strength.",
+  "@dinMismatch": {
+    "description": "Strength disagrees with the DIN lookup",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "listed": {
+        "type": "String"
+      }
+    }
   }
 }

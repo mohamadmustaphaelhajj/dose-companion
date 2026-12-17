@@ -54,6 +54,9 @@ final class SlotState {
   DateTime? get takenAt =>
       effectiveTakes.isEmpty ? null : effectiveTakes.first.occurredAt;
 
+  /// The bottle's label was matched before a take (spec 8.1, 10.3).
+  bool get bottleMatched => effectiveTakes.any((e) => e.bottleMatched);
+
   /// Strongest evidence among effective takes.
   EvidenceLevel? get evidence => effectiveTakes.isEmpty
       ? null

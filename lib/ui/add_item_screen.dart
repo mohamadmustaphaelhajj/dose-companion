@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:domain/domain.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -66,6 +68,11 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
 
   /// What the last label scan read, shown for review (spec 9.1 step 5).
   LabelDraft? _draft;
+
+  /// What Health Canada lists for the label's DIN, as a hint (spec 9.1
+  /// step 3). Null while unknown, offline or not looked up.
+  DinProduct? _din;
+  var _dinLooking = false;
 
   /// Prescription, or vitamin/supplement (spec 9.2).
   var _kind = 'prescription';
@@ -143,7 +150,13 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
                 ),
                 onPressed: _saving ? null : _scan,
               ),
-              if (_draft case final draft?) _DraftCard(draft: draft),
+              if (_draft case final draft?)
+                _DraftCard(
+                  draft: draft,
+                  din: _din,
+                  dinLooking: _dinLooking,
+                  strength: _strength.text,
+                ),
               if (_vitamin && _words.isNotEmpty)
                 _WordsCard(
                   words: _words,
@@ -167,6 +180,10 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
             TextFormField(
               key: const Key('strengthField'),
               controller: _strength,
+              // Re-check the DIN hint as the strength is corrected.
+              onChanged: (_) {
+                if (_din != null) setState(() {});
+              },
               enabled: widget.editing == null,
               maxLength: 80,
               decoration: InputDecoration(
@@ -423,6 +440,8 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   void _setKind(String kind) => setState(() {
     _kind = kind;
     _draft = null;
+    _din = null;
+    _dinLooking = false;
     _words = const [];
     _tapped.clear();
     _wordsError = null;
@@ -439,6 +458,24 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     if (!_nameTyped) _name.text = _tapped.join(' ');
   });
 
+  /// Asks Health Canada about the label's DIN. Fills only empty fields, and
+  /// only says something when the strengths disagree; never blocks saving.
+  Future<void> _lookUpDin(String din) async {
+    setState(() => _dinLooking = true);
+    final product = await ref.read(dinLookupProvider).lookup(din);
+    if (!mounted || _draft?.din != din) return;
+    setState(() {
+      _dinLooking = false;
+      _din = product;
+      if (product == null) return;
+      if (_name.text.trim().isEmpty && product.names.isNotEmpty) {
+        _name.text = product.names.first;
+      }
+      final only = product.onlyStrength;
+      if (_strength.text.trim().isEmpty && only != null) _strength.text = only;
+    });
+  }
+
   Future<void> _scan() async {
     final text = await ref.read(labelScannerProvider).readLabel();
     if (text == null || !mounted) return;
@@ -454,8 +491,10 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
       return;
     }
     final draft = LabelParser.parse(text);
+    if (draft.din case final din?) unawaited(_lookUpDin(din));
     setState(() {
       _draft = draft;
+      _din = null;
       _locked = false;
       _everyHours = null;
       if (_pattern == SchedulePattern.everyNHours) {
@@ -594,6 +633,10 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
       lockedPattern: _locked,
       kind: _kind,
       tokens: _vitamin ? List.of(_tapped) : const [],
+      aliases: [
+        for (final n in _din?.names ?? const <String>[])
+          if (n.toLowerCase() != _name.text.trim().toLowerCase()) n,
+      ],
     );
     final editing = widget.editing;
     if (editing != null) {
@@ -810,8 +853,18 @@ class _WordsCard extends StatelessWidget {
 }
 
 class _DraftCard extends StatelessWidget {
-  const _DraftCard({required this.draft});
+  const _DraftCard({
+    required this.draft,
+    required this.din,
+    required this.dinLooking,
+    required this.strength,
+  });
   final LabelDraft draft;
+  final DinProduct? din;
+  final bool dinLooking;
+
+  /// The strength as it stands in the form, to compare with the DIN's.
+  final String strength;
 
   @override
   Widget build(BuildContext context) {
@@ -854,6 +907,38 @@ class _DraftCard extends StatelessWidget {
                         ),
                       ),
                   ],
+                  if (dinLooking)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        l10n.dinLooking,
+                        key: const Key('dinLooking'),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                  if (din case final din?) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.dinFound(_describe(din)),
+                      key: const Key('dinFound'),
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                    if (din.mismatches(strength))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          l10n.dinMismatch(
+                            strength.trim(),
+                            din.strengthKeys.join(', '),
+                          ),
+                          key: const Key('dinMismatch'),
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: theme.colorScheme.error,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
                   const SizedBox(height: 8),
                   Text(
                     l10n.scanCheck,
@@ -866,4 +951,17 @@ class _DraftCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Fictionol: fictionolol 2.5 mg" from a DIN lookup.
+String _describe(DinProduct p) {
+  final parts = [
+    for (final i in p.ingredients)
+      [
+        i.name.toLowerCase(),
+        if (i.strengthKey.isNotEmpty) i.strengthKey,
+      ].join(' '),
+  ];
+  final brand = p.names.isEmpty ? p.din : p.names.first;
+  return parts.isEmpty ? brand : '$brand: ${parts.join(', ')}';
 }
