@@ -69,6 +69,22 @@ select pg_temp.ok((select count(*) from public.dose_events) = 0, 'outsider sees 
 select pg_temp.fails($$insert into public.dose_events (id, circle_id, slot_key, item_id, patient_id, type, occurred_at, recorded_at, device_id, evidence_level, created_by)
   values ('0190a000-0000-7000-8000-000000000021', '0190a000-0000-7000-8000-000000000001', 'k', '0190a000-0000-7000-8000-000000000010', '0190a000-0000-7000-8000-000000000002', 'taken', now(), now(), 'x', 'self_reported', '0190a000-0000-7000-8000-000000000002')$$, 'outsider cannot upload events');
 
+-- Patient-initiated family invite: the claimed patient creates a code, a
+-- family member redeems it, the patient sees them and can remove them.
+create temp table t (k text primary key, v text) on commit drop;
+grant all on t to authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+insert into t values ('code', public.create_invite('0190a000-0000-7000-8000-000000000001', 'caregiver'));
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
+select pg_temp.ok(public.redeem_invite((select v from t where k = 'code'), 'Sam', 'en', 'America/Toronto') ? 'circle_id', 'family member joins with the code');
+select pg_temp.ok((select count(*) from public.dose_events) = 1, 'family member now sees doses');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+insert into t select 'sam', id::text from public.persons where display_name = 'Sam' and role = 'caregiver';
+select pg_temp.ok((select count(*) from t where k = 'sam') = 1, 'patient sees the family member');
+select public.remove_caregiver((select v::uuid from t where k = 'sam'));
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
+select pg_temp.ok((select count(*) from public.dose_events) = 0, 'removed family member sees nothing');
+
 -- Anonymous (not signed in) callers cannot claim.
 select set_config('role', 'anon', true);
 select pg_temp.fails($$select public.claim_my_circle(gen_random_uuid(), gen_random_uuid(), 'X', 'en', 'UTC')$$, 'anon cannot claim');

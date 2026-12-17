@@ -191,4 +191,29 @@ class FakeRemote implements RemoteApi {
     _check();
     health[row['device_id']! as String] = row;
   }
+
+  /// People in the circle, as the server would return them.
+  final people = <Map<String, Object?>>[];
+  final invites = <(String, String)>[];
+  var _codes = 0;
+
+  @override
+  Future<String> createInvite(String circleId, String role) async {
+    _check();
+    invites.add((circleId, role));
+    return 'ABCD234${_codes++}';
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> members(String circleId) async {
+    _check();
+    return [...people];
+  }
+
+  @override
+  Future<void> removeCaregiver(String personId) async {
+    _check();
+    final i = people.indexWhere((p) => p['id'] == personId);
+    people[i] = {...people[i], 'removed_at': '2026-12-17T00:00:00Z'};
+  }
 }

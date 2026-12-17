@@ -34,4 +34,14 @@ abstract interface class RemoteApi {
 
   /// Creates or updates this phone's device-health row (spec 7.3).
   Future<void> reportHealth(Map<String, Object?> row);
+
+  /// A new single-use, 24-hour invite code for [role] ('caregiver' or
+  /// 'patient'). Only its hash is kept on the server (spec 4.2).
+  Future<String> createInvite(String circleId, String role);
+
+  /// The circle's people, including removed ones (`removed_at` set).
+  Future<List<Map<String, Object?>>> members(String circleId);
+
+  /// Ends a caregiver's access at once (spec 4.2).
+  Future<void> removeCaregiver(String personId);
 }

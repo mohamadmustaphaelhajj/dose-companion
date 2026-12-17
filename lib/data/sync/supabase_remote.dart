@@ -74,6 +74,29 @@ class SupabaseRemote implements RemoteApi {
   }
 
   @override
+  Future<String> createInvite(String circleId, String role) async =>
+      (await _client()).rpc<String>(
+        'create_invite',
+        params: {'circle': circleId, 'target_role': role},
+      );
+
+  @override
+  Future<List<Map<String, Object?>>> members(String circleId) async =>
+      (await _client())
+          .from('persons')
+          .select('id, role, display_name, removed_at, created_at')
+          .eq('circle_id', circleId)
+          .order('created_at', ascending: true);
+
+  @override
+  Future<void> removeCaregiver(String personId) async {
+    await (await _client()).rpc<void>(
+      'remove_caregiver',
+      params: {'person': personId},
+    );
+  }
+
+  @override
   Future<void> reportHealth(Map<String, Object?> row) async => (await _client())
       .from('device_health')
       .upsert(row, onConflict: 'device_id');

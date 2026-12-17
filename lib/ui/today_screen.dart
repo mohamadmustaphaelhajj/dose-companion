@@ -7,6 +7,7 @@ import '../app/today.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../reminders/reminder_text.dart';
 import 'add_item_screen.dart';
+import 'family_screen.dart';
 import 'history_screen.dart';
 import 'language_sheet.dart';
 
@@ -81,6 +82,14 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
             icon: const Icon(Icons.history),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const HistoryScreen()),
+            ),
+          ),
+          IconButton(
+            key: const Key('familyButton'),
+            tooltip: l10n.familyTitle,
+            icon: const Icon(Icons.group),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const FamilyScreen()),
             ),
           ),
           IconButton(

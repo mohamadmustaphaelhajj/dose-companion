@@ -13,6 +13,8 @@ import '../l10n/generated/app_localizations.dart';
 import '../reminders/local_notifications.dart';
 import '../reminders/reminder_service.dart';
 import '../reminders/reminder_text.dart';
+import '../ui/locale.dart';
+import 'family.dart';
 import 'today.dart';
 
 /// The on-device database. Tests override this with an in-memory one.
@@ -151,3 +153,37 @@ final batteryUnrestrictedProvider = FutureProvider<bool>(
 final historyProvider = FutureProvider((ref) {
   return ref.watch(todayServiceProvider).history(ref.watch(clockProvider)());
 });
+
+final familyServiceProvider = Provider<FamilyService>(
+  (ref) => FamilyService(
+    () => ensureLocalPatient(ref),
+    ref.watch(syncEngineProvider),
+    ref.watch(remoteApiProvider),
+  ),
+);
+
+/// This phone's patient profile, created on first use in the current
+/// language and the device's time zone.
+Future<LocalPatient> ensureLocalPatient(Ref ref) async {
+  final locale = ref.read(localeProvider);
+  return ref
+      .read(repositoryProvider)
+      .ensurePatient(
+        displayName: lookupAppLocalizations(locale).meName,
+        language: locale.languageCode,
+        timeZone: await ref.read(deviceZoneProvider)(),
+        now: ref.read(clockProvider)(),
+      );
+}
+
+/// Lets widgets call [ensureLocalPatient].
+final patientEnsurerProvider = Provider<Future<LocalPatient> Function()>(
+  (ref) =>
+      () => ensureLocalPatient(ref),
+);
+
+/// Current caregivers. Invalidate after inviting or removing.
+final familyProvider = FutureProvider<List<FamilyMember>>(
+  (ref) =>
+      ref.watch(familyServiceProvider).caregivers(ref.read(clockProvider)()),
+);
