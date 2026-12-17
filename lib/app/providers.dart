@@ -81,3 +81,8 @@ final remindersRefresherProvider =
 final reminderHealthProvider = FutureProvider<ReminderHealth>(
   (ref) => ref.watch(notificationGatewayProvider).health(),
 );
+
+/// The last 14 days, newest first.
+final historyProvider = FutureProvider((ref) {
+  return ref.watch(todayServiceProvider).history(ref.watch(clockProvider)());
+});

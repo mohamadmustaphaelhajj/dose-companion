@@ -179,4 +179,25 @@ void main() {
     // The 08:00 slot stays in history; 20:00 is no longer scheduled.
     expect(entries.map((e) => e.slot.time), const [LocalTime(8, 0)]);
   });
+
+  test('history lists past days newest first with status', () async {
+    await addFictionol();
+    // Day 1 (Dec 16): take the evening dose only.
+    final evening = (await service.entries(toronto(20))).last;
+    await service.recordTaken(evening, toronto(20, 2));
+    // Look back from Dec 18 08:30 Toronto.
+    final now = DateTime.utc(2026, 12, 18, 13, 30);
+    final days = await service.history(now, days: 3);
+    expect(days.map((d) => d.$1.toString()), ['2026-12-17', '2026-12-16']);
+    final dec16 = days.last.$2;
+    // Item added at 06:00 on Dec 16: 08:00 was not recorded, 20:00 taken.
+    expect(dec16.map((e) => e.state.status), [
+      DoseStatus.missed,
+      DoseStatus.taken,
+    ]);
+    expect(days.first.$2.map((e) => e.state.status), [
+      DoseStatus.missed,
+      DoseStatus.missed,
+    ]);
+  });
 }

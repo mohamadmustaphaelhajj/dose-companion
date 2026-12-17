@@ -75,6 +75,48 @@ class TodayService {
     return result;
   }
 
+  /// Past days' doses, newest day first, for History (spec 10). Each day
+  /// lists its slots in time order with their derived status.
+  Future<List<(LocalDate, List<TodayEntry>)>> history(
+    DateTime now, {
+    int days = 14,
+  }) async {
+    final planned = await _repo.plannedItems();
+    final rows = await _repo.itemRows();
+    final byDate = <LocalDate, List<TodayEntry>>{};
+    for (final item in planned) {
+      final zone = item.versions.last.timeZone;
+      final today = Zones.dateOf(now, zone);
+      for (var d = 1; d <= days; d++) {
+        final date = today.addDays(-d);
+        for (final slot in item.slotsOn(date)) {
+          final events = await _journal.eventsForSlot(slot.key);
+          (byDate[date] ??= []).add(
+            TodayEntry(
+              slot: slot,
+              item: rows[item.itemId]!,
+              planned: item,
+              state: SlotState.derive(
+                events,
+                now: now,
+                windowEnd: item.expiresAt(slot),
+              ),
+            ),
+          );
+        }
+      }
+    }
+    final dates = byDate.keys.toList()..sort((a, b) => b.compareTo(a));
+    return [
+      for (final date in dates)
+        (
+          date,
+          byDate[date]!
+            ..sort((a, b) => a.slot.scheduledAt.compareTo(b.slot.scheduledAt)),
+        ),
+    ];
+  }
+
   /// Unresolved slots from today through [days] days ahead, for local
   /// reminders. Taken, skipped and "not sure" slots get no reminders
   /// (spec 7.2).
