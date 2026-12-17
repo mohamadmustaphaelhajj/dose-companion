@@ -8,13 +8,14 @@ typedef ReminderText = ({
   String body,
   String snooze,
   String unsure,
+  String check,
 });
 
 /// Whether this phone can deliver reminders (spec 7.3 device health).
 typedef ReminderHealth = ({bool notifications, bool exactAlarms});
 
 /// Button labels on a reminder, in the patient's language.
-typedef ReminderLabels = ({String snooze, String unsure});
+typedef ReminderLabels = ({String snooze, String unsure, String check});
 
 /// Called when the person taps a reminder button while the app is running.
 typedef ReminderActionHandler = Future<void> Function(
@@ -28,6 +29,10 @@ typedef ReminderActionHandler = Future<void> Function(
 abstract final class ReminderActions {
   static const snooze = 'snooze';
   static const unsure = 'unsure';
+
+  /// Opens the app straight into the bottle check for the dose (spec 10.2
+  /// tier 2). Records nothing by itself.
+  static const check = 'check';
 
   /// Slot keys travel in the notification payload, one per line.
   static String payload(List<String> slotKeys) => slotKeys.join('\n');

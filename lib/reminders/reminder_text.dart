@@ -11,7 +11,11 @@ ReminderText Function(PlannedReminder) reminderText(AppLocalizations l10n) =>
       body: r.itemNames.join(', '),
       snooze: l10n.reminderSnooze,
       unsure: l10n.reminderUnsure,
+      check: l10n.reminderCheck,
     );
 
-ReminderLabels reminderLabels(AppLocalizations l10n) =>
-    (snooze: l10n.reminderSnooze, unsure: l10n.reminderUnsure);
+ReminderLabels reminderLabels(AppLocalizations l10n) => (
+  snooze: l10n.reminderSnooze,
+  unsure: l10n.reminderUnsure,
+  check: l10n.reminderCheck,
+);

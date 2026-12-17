@@ -14,6 +14,7 @@ import '../helpers.dart';
 void main() {
   late AppDatabase db;
   late FakeLabelScanner scanner;
+  late FakeNotifications notifications;
 
   Future<void> pump(WidgetTester tester, {String? strength = '2.5 mg'}) async {
     tester.platformDispatcher.localesTestValue = const [Locale('en')];
@@ -49,7 +50,14 @@ void main() {
     );
     await tester.pumpWidget(
       ProviderScope(
-        overrides: testOverrides(db, clock, null, null, true, scanner),
+        overrides: testOverrides(
+          db,
+          clock,
+          notifications = FakeNotifications(),
+          null,
+          true,
+          scanner,
+        ),
         child: const DoseCompanionApp(),
       ),
     );
@@ -158,5 +166,47 @@ void main() {
     scanner = FakeLabelScanner('FICTIONOL');
     await pump(tester, strength: null);
     expect(checkButton(), findsNothing);
+  });
+
+  group('"Show the bottle" on a reminder', () {
+    /// Today's 8:00 Fictionol reminder, as planned when the app opened.
+    List<String> todaysRing() {
+      final ring = notifications.scheduled.firstWhere(
+        (r) => r.$1.ring && r.$1.itemNames.contains('Fictionol'),
+      );
+      expect(ring.$2.check, 'Show the bottle');
+      expect(ring.$1.at, DateTime.utc(2026, 12, 16, 13));
+      return ring.$1.slotKeys;
+    }
+
+    Future<void> showTheBottle(WidgetTester tester, List<String> keys) async {
+      await notifications.onAction!('check', keys);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('opens the bottle check for the dose', (tester) async {
+      scanner = FakeLabelScanner('FICTIONOL 2.5 MG');
+      await pump(tester);
+      await showTheBottle(tester, todaysRing());
+      expect(scanner.reads, 1);
+      expect(find.byKey(const Key('bottleRight')), findsOneWidget);
+      // Nothing is recorded until the person says so.
+      expect(await takes(), isEmpty);
+    });
+
+    testWidgets('a dose already taken just shows Today', (tester) async {
+      scanner = FakeLabelScanner('FICTIONOL 2.5 MG');
+      await pump(tester);
+      final keys = todaysRing();
+      await check(tester);
+      await tester.tap(find.byKey(const Key('dialogConfirm')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('dialogConfirm')));
+      await tester.pumpAndSettle();
+      expect(await takes(), hasLength(1));
+      await showTheBottle(tester, keys);
+      expect(scanner.reads, 1);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
   });
 }

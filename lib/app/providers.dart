@@ -94,6 +94,10 @@ Future<void> handleReminderAction(
   String actionId,
   List<String> slotKeys,
 ) async {
+  if (actionId == ReminderActions.check) {
+    ref.read(bottleCheckRequestProvider.notifier).request(slotKeys);
+    return;
+  }
   final changed = await applyReminderAction(
     ref.read(todayServiceProvider),
     actionId,
@@ -102,6 +106,25 @@ Future<void> handleReminderAction(
   );
   if (changed) await afterChange(ref, l10n);
 }
+
+/// Doses a reminder's "Show the bottle" asked to check (spec 10.2 tier 2).
+/// Today runs the check; each request is new even for the same doses.
+typedef BottleCheckRequest = ({List<String> slotKeys, int serial});
+
+class BottleCheckRequests extends Notifier<BottleCheckRequest?> {
+  var _serial = 0;
+
+  @override
+  BottleCheckRequest? build() => null;
+
+  void request(List<String> slotKeys) =>
+      state = (slotKeys: slotKeys, serial: ++_serial);
+}
+
+final bottleCheckRequestProvider =
+    NotifierProvider<BottleCheckRequests, BottleCheckRequest?>(
+      BottleCheckRequests.new,
+    );
 
 /// After a write: reload Today, reschedule reminders, then sync in the
 /// background (the UI never waits on the network, spec 5.3).
