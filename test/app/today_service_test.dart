@@ -387,4 +387,31 @@ void main() {
     expect(med.pattern, SchedulePattern.asNeeded);
     expect(med.asNeededMinIntervalHours, isNull);
   });
+
+  test('history lists past as-needed takes at their time', () async {
+    await repo.addItem(
+      const NewItem(
+        displayName: 'Fictiprn',
+        times: [],
+        repeat: Repeat.asNeeded(),
+      ),
+      patient: patient,
+      now: toronto(6),
+    );
+    var prn = (await service.whenNeeded(toronto(9))).single;
+    await service.recordWhenNeeded(prn, toronto(9, 15));
+    prn = (await service.whenNeeded(toronto(21))).single;
+    await service.recordWhenNeeded(prn, toronto(21, 40));
+    // Today's takes are on Today, not History.
+    expect(await service.history(toronto(22)), isEmpty);
+    final days = await service.history(DateTime.utc(2026, 12, 17, 15));
+    final dec16 = days.single;
+    expect(dec16.$1.toString(), '2026-12-16');
+    expect(dec16.$2.map((e) => e.slot.time), const [
+      LocalTime(9, 15),
+      LocalTime(21, 40),
+    ]);
+    expect(dec16.$2.first.state.status, DoseStatus.taken);
+    expect(dec16.$2.first.state.takenAt, toronto(9, 15));
+  });
 }
