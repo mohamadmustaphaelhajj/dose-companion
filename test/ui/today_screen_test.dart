@@ -135,4 +135,11 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('History opens and starts empty', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const Key('historyButton')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('historyEmpty')), findsOneWidget);
+  });
 }

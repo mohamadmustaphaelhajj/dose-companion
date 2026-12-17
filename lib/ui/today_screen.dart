@@ -6,6 +6,7 @@ import '../app/providers.dart';
 import '../app/today.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'add_item_screen.dart';
+import 'history_screen.dart';
 import 'language_sheet.dart';
 
 /// Today's doses in time order (spec 6.5), with large Taken buttons.
@@ -45,6 +46,14 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       appBar: AppBar(
         title: Text(l10n.todayTitle),
         actions: [
+          IconButton(
+            key: const Key('historyButton'),
+            tooltip: l10n.historyTitle,
+            icon: const Icon(Icons.history),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const HistoryScreen()),
+            ),
+          ),
           IconButton(
             key: const Key('languageButton'),
             tooltip: l10n.languageButton,

@@ -200,5 +200,17 @@
   "setupButton": "Turn on reminders",
   "@setupButton": {
     "description": "Button that asks for the missing permission."
+  },
+  "historyTitle": "History",
+  "@historyTitle": {
+    "description": "History screen title and button."
+  },
+  "historyEmpty": "No past doses yet.",
+  "@historyEmpty": {
+    "description": "History when empty."
+  },
+  "statusNotRecorded": "Not recorded",
+  "@statusNotRecorded": {
+    "description": "Patient-facing wording for a missed dose (spec 6.9)."
   }
 }

@@ -43,5 +43,8 @@
   "setupTitle": "لا يمكن للتذكيرات الوصول إليك",
   "setupNotifications": "اسمح بالإشعارات حتى يذكّرك Dose Companion في الوقت المحدد.",
   "setupAlarms": "اسمح بالمنبّهات حتى تصل التذكيرات في موعدها تمامًا.",
-  "setupButton": "تفعيل التذكيرات"
+  "setupButton": "تفعيل التذكيرات",
+  "historyTitle": "السجل",
+  "historyEmpty": "لا توجد جرعات سابقة بعد.",
+  "statusNotRecorded": "لم يُسجَّل"
 }
