@@ -53,6 +53,29 @@ class FakeNotifications implements NotificationGateway {
     return current.notifications;
   }
 
+  var notificationsAsked = 0;
+  var alarmsAsked = 0;
+
+  @override
+  Future<bool> requestNotifications() async {
+    notificationsAsked++;
+    current = (
+      notifications: grantOnAsk.notifications,
+      exactAlarms: current.exactAlarms,
+    );
+    return current.notifications;
+  }
+
+  @override
+  Future<bool> requestExactAlarms() async {
+    alarmsAsked++;
+    current = (
+      notifications: current.notifications,
+      exactAlarms: grantOnAsk.exactAlarms,
+    );
+    return current.exactAlarms;
+  }
+
   /// Battery saving state; asking grants it.
   var battery = true;
   var batteryAsked = 0;
@@ -74,12 +97,22 @@ class FakeNotifications implements NotificationGateway {
       scheduled.add((r, text));
 }
 
+/// A phone whose first-launch setup is already done, as the patient's.
+class SetUpPatientPhone extends PhoneRoleController {
+  @override
+  Future<PhoneRole?> build() async => PhoneRole.patient;
+}
+
+/// Overrides for widget tests. With [onboarded] false the app starts at the
+/// first-launch steps; otherwise as a set-up patient phone.
 List<Override> testOverrides(
   AppDatabase db,
   TestClock clock, [
   FakeNotifications? notifications,
   FakeRemote? remote,
+  bool onboarded = true,
 ]) => [
+  if (onboarded) phoneRoleProvider.overrideWith(SetUpPatientPhone.new),
   notificationGatewayProvider.overrideWithValue(
     notifications ?? FakeNotifications(),
   ),

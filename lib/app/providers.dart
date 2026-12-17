@@ -209,3 +209,33 @@ final medicationsProvider = FutureProvider(
   (ref) =>
       ref.watch(todayServiceProvider).medications(ref.read(clockProvider)()),
 );
+
+/// Who uses this phone, chosen on first launch (spec 7.3, 9).
+enum PhoneRole { patient, helper }
+
+/// Null until the person finishes the first-launch steps. A phone that
+/// already has a patient (installed before these steps existed) counts as
+/// the patient's.
+class PhoneRoleController extends AsyncNotifier<PhoneRole?> {
+  static const settingKey = 'phone_role';
+
+  @override
+  Future<PhoneRole?> build() async {
+    final repo = ref.read(repositoryProvider);
+    final stored = await repo.setting(settingKey);
+    for (final role in PhoneRole.values) {
+      if (role.name == stored) return role;
+    }
+    return await repo.patient() != null ? PhoneRole.patient : null;
+  }
+
+  Future<void> choose(PhoneRole role) async {
+    await ref.read(repositoryProvider).putSetting(settingKey, role.name);
+    state = AsyncData(role);
+  }
+}
+
+final phoneRoleProvider =
+    AsyncNotifierProvider<PhoneRoleController, PhoneRole?>(
+      PhoneRoleController.new,
+    );

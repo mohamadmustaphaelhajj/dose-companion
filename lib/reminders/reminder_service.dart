@@ -46,6 +46,13 @@ abstract interface class NotificationGateway {
   /// Asks for notification and exact-alarm permission; true when allowed.
   Future<bool> requestPermissions();
 
+  /// Asks only to show notifications; true when allowed.
+  Future<bool> requestNotifications();
+
+  /// Opens the exact-alarm permission page where one exists (Android 12+);
+  /// true when alarms are allowed afterwards.
+  Future<bool> requestExactAlarms();
+
   /// Current permission state, checked without prompting.
   Future<ReminderHealth> health();
 

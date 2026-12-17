@@ -99,5 +99,20 @@
   "helpedStopTitle": "Arrêter {item} ?",
   "helpedStopBody": "Les rappels s’arrêtent sur le téléphone de {name} à sa prochaine mise à jour. Les prises passées restent dans l’historique.",
   "changeTimes": "Changer les heures",
-  "stopMineBody": "Les rappels s’arrêtent maintenant. Les prises passées restent dans l’historique."
+  "stopMineBody": "Les rappels s’arrêtent maintenant. Les prises passées restent dans l’historique.",
+  "onboardWelcome": "Dose Companion vous rappelle l’heure de vos médicaments et permet à votre famille de vous aider.",
+  "onboardContinue": "Continuer",
+  "onboardBack": "Retour",
+  "onboardRoleTitle": "Qui utilise ce téléphone ?",
+  "onboardRolePatient": "Je prends des médicaments",
+  "onboardRolePatientHint": "Les rappels sonneront sur ce téléphone.",
+  "onboardRoleHelper": "J’aide un proche",
+  "onboardRoleHelperHint": "Il vous faudra le code affiché sur son téléphone.",
+  "onboardNotificationsTitle": "Autoriser les rappels",
+  "onboardNotificationsBody": "Pour vous rappeler à l’heure, Dose Companion doit afficher des notifications. Votre téléphone va vous le demander.",
+  "onboardAlarmsTitle": "Autoriser les alarmes",
+  "onboardAlarmsBody": "Pour que les rappels sonnent à l’heure exacte, Dose Companion doit pouvoir régler des alarmes. Une page de réglages va s’ouvrir : activez-la pour Dose Companion, puis revenez.",
+  "onboardAllow": "Autoriser",
+  "onboardNotNow": "Plus tard",
+  "helpingUseReminders": "Je prends aussi des médicaments sur ce téléphone"
 }

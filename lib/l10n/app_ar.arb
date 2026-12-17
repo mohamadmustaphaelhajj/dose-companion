@@ -99,5 +99,20 @@
   "helpedStopTitle": "إيقاف {item}؟",
   "helpedStopBody": "تتوقف التذكيرات على هاتف {name} عند تحديثه التالي. تبقى الجرعات السابقة في السجل.",
   "changeTimes": "تغيير الأوقات",
-  "stopMineBody": "تتوقف التذكيرات الآن. تبقى الجرعات السابقة في السجل."
+  "stopMineBody": "تتوقف التذكيرات الآن. تبقى الجرعات السابقة في السجل.",
+  "onboardWelcome": "يذكّرك Dose Companion بموعد أدويتك، ويتيح لعائلتك مساعدتك.",
+  "onboardContinue": "متابعة",
+  "onboardBack": "رجوع",
+  "onboardRoleTitle": "من يستخدم هذا الهاتف؟",
+  "onboardRolePatient": "أتناول أدوية",
+  "onboardRolePatientHint": "ستصدر التذكيرات على هذا الهاتف.",
+  "onboardRoleHelper": "أساعد أحد أفراد العائلة",
+  "onboardRoleHelperHint": "ستحتاج إلى الرمز الظاهر على هاتفه.",
+  "onboardNotificationsTitle": "السماح بالتذكيرات",
+  "onboardNotificationsBody": "لتذكيرك في الوقت المناسب، يحتاج Dose Companion إلى عرض الإشعارات. سيسألك هاتفك بعد ذلك.",
+  "onboardAlarmsTitle": "السماح بالمنبّهات",
+  "onboardAlarmsBody": "لكي ترنّ التذكيرات في موعدها تماماً، يحتاج Dose Companion إلى ضبط المنبّهات. ستفتح صفحة الإعدادات: فعّلها لـ Dose Companion ثم عُد.",
+  "onboardAllow": "سماح",
+  "onboardNotNow": "ليس الآن",
+  "helpingUseReminders": "أتناول أدوية أيضاً على هذا الهاتف"
 }
