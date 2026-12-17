@@ -6,9 +6,11 @@ import '../app/providers.dart';
 import '../app/today.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../reminders/reminder_text.dart';
+import '../scan/live_label_reader.dart';
 import 'add_item_screen.dart';
 import 'family_screen.dart';
 import 'history_screen.dart';
+import 'live_bottle_screen.dart';
 import 'medications_screen.dart';
 import 'language_sheet.dart';
 
@@ -317,12 +319,8 @@ class _DoseCard extends ConsumerWidget {
   /// nothing, and "I took it" on the card still works as before.
   Future<void> checkBottle(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
-    final text = await ref.read(labelScannerProvider).readLabel();
-    if (text == null || !context.mounted) return;
-    final result = await ref
-        .read(todayServiceProvider)
-        .checkBottle(entry, text);
-    if (!context.mounted) return;
+    final result = await _readBottle(context, ref);
+    if (result == null || !context.mounted) return;
     final item = entry.item;
     final name = item.displayName;
     final strength = item.strengthText ?? '';
@@ -364,6 +362,57 @@ class _DoseCard extends ConsumerWidget {
           key: const Key('bottleUnsure'),
         );
         if (again && context.mounted) await checkBottle(context, ref);
+    }
+  }
+
+  /// The live camera first (spec 10.3 step 1). A single photo when the
+  /// person asks for one or the live camera can't start; nothing when they
+  /// go back, refused the camera, or log the dose themselves instead.
+  Future<BottleResult?> _readBottle(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    const front = false;
+    LiveCheckOutcome? outcome;
+    try {
+      final session = await ref
+          .read(liveLabelReaderProvider)
+          .open(front: front);
+      if (!context.mounted) {
+        await session.close();
+        return null;
+      }
+      outcome = await Navigator.of(context).push<LiveCheckOutcome>(
+        MaterialPageRoute(
+          builder: (_) =>
+              LiveBottleScreen(entry: entry, session: session, front: front),
+        ),
+      );
+    } on CameraStartException catch (e) {
+      if (e.problem == CameraProblem.denied) {
+        if (context.mounted) {
+          await _info(
+            context,
+            l10n.cameraDeniedBody,
+            title: l10n.cameraDeniedTitle,
+            key: const Key('cameraDenied'),
+          );
+        }
+        return null;
+      }
+      outcome = const LiveUsePhoto();
+    }
+    if (!context.mounted) return null;
+    switch (outcome) {
+      case null:
+        return null;
+      case LiveFound(:final result):
+        return result;
+      case LiveLogMyself():
+        await _take(context, ref);
+        return null;
+      case LiveUsePhoto():
+        final text = await ref.read(labelScannerProvider).readLabel();
+        if (text == null) return null;
+        return ref.read(todayServiceProvider).checkBottle(entry, text);
     }
   }
 

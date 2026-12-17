@@ -936,5 +936,50 @@
   "reminderCheck": "Show the bottle",
   "@reminderCheck": {
     "description": "Reminder button: open the app to check the bottle"
+  },
+  "liveTitle": "Show the bottle",
+  "@liveTitle": {
+    "description": "Live bottle check screen title"
+  },
+  "liveHold": "Hold the {name} label in front of the camera",
+  "@liveHold": {
+    "description": "Live bottle check: what to do; {name} is the medication and strength",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "liveReading": "Reading the label…",
+  "@liveReading": {
+    "description": "Live bottle check: reading in progress"
+  },
+  "liveStuck": "I can't read the label yet. Hold it closer, in good light, and turn it slowly.",
+  "@liveStuck": {
+    "description": "Live bottle check after 8 seconds with no result"
+  },
+  "liveKeepTrying": "Keep trying",
+  "@liveKeepTrying": {
+    "description": "Live bottle check: continue after the timeout"
+  },
+  "livePhoto": "Take a photo instead",
+  "@livePhoto": {
+    "description": "Live bottle check: switch to a single photo"
+  },
+  "liveLogMyself": "Camera not working? Log it myself",
+  "@liveLogMyself": {
+    "description": "Live bottle check: record the dose without the camera"
+  },
+  "liveSwitch": "Switch camera",
+  "@liveSwitch": {
+    "description": "Tooltip: switch between front and back cameras"
+  },
+  "cameraDeniedTitle": "Camera is off",
+  "@cameraDeniedTitle": {
+    "description": "Dialog title when camera permission was refused"
+  },
+  "cameraDeniedBody": "This app isn't allowed to use the camera. To turn it on, open your phone's Settings, find Dose Companion and allow Camera. You can still tap \"Taken\".",
+  "@cameraDeniedBody": {
+    "description": "Explains how to allow the camera; \"Taken\" is the takenButton text"
   }
 }

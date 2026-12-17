@@ -188,5 +188,15 @@
   "dinFound": "Santé Canada indique ce DIN comme {product}.",
   "dinMismatch": "L’étiquette indique {label}, mais Santé Canada indique {listed} pour ce DIN. Vérifiez le dosage.",
   "scanAnotherSide": "{n, plural, =1{Lire un autre côté (1 lu)} other{Lire un autre côté ({n} lus)}}",
-  "reminderCheck": "Montrer le flacon"
+  "reminderCheck": "Montrer le flacon",
+  "liveTitle": "Montrer le flacon",
+  "liveHold": "Tenez l’étiquette de {name} devant l’appareil photo",
+  "liveReading": "Lecture de l’étiquette…",
+  "liveStuck": "Je n’arrive pas encore à lire l’étiquette. Approchez-la, avec une bonne lumière, et tournez-la lentement.",
+  "liveKeepTrying": "Continuer",
+  "livePhoto": "Prendre une photo à la place",
+  "liveLogMyself": "L’appareil photo ne marche pas ? Noter moi-même",
+  "liveSwitch": "Changer d’appareil photo",
+  "cameraDeniedTitle": "Appareil photo désactivé",
+  "cameraDeniedBody": "L’application n’a pas accès à l’appareil photo. Pour l’activer, ouvrez les Réglages du téléphone, trouvez Dose Companion et autorisez l’appareil photo. Vous pouvez toujours toucher « Pris »."
 }

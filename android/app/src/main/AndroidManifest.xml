@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Reminders (spec 7.3). Exact alarms: USE_EXACT_ALARM on Android 13+,
          SCHEDULE_EXACT_ALARM before that. Not published on Google Play, whose
          policy limits USE_EXACT_ALARM; revisit before any Play release. -->
@@ -12,6 +13,9 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <!-- The camera plugin asks for the microphone for video recording. The
+         live bottle check never records, so drop it (spec 15). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
     <application
         android:allowBackup="false"
         android:fullBackupContent="false"
