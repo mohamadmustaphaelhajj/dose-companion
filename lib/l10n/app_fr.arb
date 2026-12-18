@@ -215,15 +215,14 @@
   "markStrengthPhoto": "Prenez une photo où le dosage (par ex. 2,5 mg) est net. Ce peut être un autre côté du flacon.",
   "markWordsPhoto": "Prenez une photo où la marque ou le nom du produit est net.",
   "markTakePhoto": "Prendre la photo",
-  "markDragName": "Glissez le doigt sur le nom pour le surligner.",
-  "markDragStrength": "Glissez le doigt sur le dosage pour le surligner.",
-  "markDragWords": "Glissez le doigt sur la marque ou le nom du produit pour le surligner.",
+  "markDragName": "Pincez et déplacez la photo pour que le nom tienne dans le cadre. Faites glisser les coins ou les bords du cadre pour le redimensionner.",
+  "markDragStrength": "Pincez et déplacez la photo pour que le dosage tienne dans le cadre. Faites glisser les coins ou les bords du cadre pour le redimensionner.",
+  "markDragWords": "Pincez et déplacez la photo pour que la marque ou le nom du produit tienne dans le cadre.",
   "markReading": "Lecture de cette zone…",
-  "markNothingThere": "Rien n'a pu être lu ici. Surlignez de nouveau un peu plus large, ou reprenez la photo.",
+  "markNothingThere": "Rien n'a pu être lu dans le cadre. Ajustez-le, ou reprenez la photo.",
   "markPhoneRead": "Le téléphone a lu (corrigez si besoin)",
   "markConfirm": "Confirmer",
-  "markRedo": "Surligner de nouveau",
   "markRetake": "Reprendre la photo",
-  "markReadArea": "Lire cette zone",
-  "markAdjust": "Faites glisser les points jaunes pour ajuster le cadre autour du texte."
+  "markReadArea": "Terminé",
+  "markAdjust": "Seul le texte dans le cadre est lu. Touchez Terminé quand il est bien placé."
 }

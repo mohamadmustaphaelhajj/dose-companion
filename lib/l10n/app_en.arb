@@ -1059,15 +1059,15 @@
   "@markTakePhoto": {
     "description": "Highlight-to-read flow: markTakePhoto"
   },
-  "markDragName": "Drag your finger over the name to highlight it.",
+  "markDragName": "Pinch and move the photo so the name fits inside the frame. Drag the frame’s corners or edges to resize it.",
   "@markDragName": {
     "description": "Highlight-to-read flow: markDragName"
   },
-  "markDragStrength": "Drag your finger over the strength to highlight it.",
+  "markDragStrength": "Pinch and move the photo so the strength fits inside the frame. Drag the frame’s corners or edges to resize it.",
   "@markDragStrength": {
     "description": "Highlight-to-read flow: markDragStrength"
   },
-  "markDragWords": "Drag your finger over the brand or product name to highlight it.",
+  "markDragWords": "Pinch and move the photo so the brand or product name fits inside the frame.",
   "@markDragWords": {
     "description": "Highlight-to-read flow: markDragWords"
   },
@@ -1075,7 +1075,7 @@
   "@markReading": {
     "description": "Highlight-to-read flow: markReading"
   },
-  "markNothingThere": "Nothing could be read there. Highlight again a little wider, or retake the photo.",
+  "markNothingThere": "Nothing could be read inside the frame. Adjust it, or retake the photo.",
   "@markNothingThere": {
     "description": "Highlight-to-read flow: markNothingThere"
   },
@@ -1087,19 +1087,15 @@
   "@markConfirm": {
     "description": "Highlight-to-read flow: markConfirm"
   },
-  "markRedo": "Highlight again",
-  "@markRedo": {
-    "description": "Highlight-to-read flow: markRedo"
-  },
   "markRetake": "Retake photo",
   "@markRetake": {
     "description": "Highlight-to-read flow: markRetake"
   },
-  "markReadArea": "Read this area",
+  "markReadArea": "Done",
   "@markReadArea": {
     "description": "Highlight screen: markReadArea"
   },
-  "markAdjust": "Drag the yellow dots to fit the box around the text.",
+  "markAdjust": "Only the text inside the frame is read. Tap Done when it fits.",
   "@markAdjust": {
     "description": "Highlight screen: markAdjust"
   }

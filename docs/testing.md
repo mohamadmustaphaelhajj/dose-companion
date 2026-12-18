@@ -61,6 +61,7 @@ CI runs the same on every push, plus gitleaks and an Android debug build.
 | 2026-12-17 | test/ui/scan_test.dart (review group) | Label-filled fields tinted until changed, missing name pointed out until typed, another side that adds nothing / something. |
 | 2026-12-17 | test/ui/mark_photo_test.dart (rewritten) | Two-step name/strength flow, skip, retake, nothing read, tap is not a highlight, vitamin words, back/cancel, camera failure, area padding and enlargement. Not tested on a phone: real ML Kit reading of the cut-out area. |
 | 2026-12-17 | test/ui/mark_photo_test.dart | Magnifier shows only while dragging; reading waits for the button; a corner handle resizes the box and the read area matches it. |
+| 2026-12-18 | test/ui/mark_photo_test.dart | Initial frame is a centred strip, edge drag narrows and settles, moving the photo shifts the area, pinch zooms in, plus the step flow tests. Not tested on a phone. |
 
 Not yet tested: the app talking to the live backend (anonymous sign-in is now on; needs a phone), anything on a phone (including the camera and ML Kit label reading), including reminder buttons tapped while the app is closed (they run in a background isolate). Device and manual acceptance checks start with the first installable builds.
 
