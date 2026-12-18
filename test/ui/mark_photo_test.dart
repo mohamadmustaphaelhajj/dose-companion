@@ -87,17 +87,10 @@ void main() {
     await tapKey(tester, 'markOnPhoto');
   }
 
-  Future<void> highlight(
-    WidgetTester tester, {
-    Offset by = const Offset(150, 40),
-    bool read = true,
-  }) async {
-    final photo = find.byKey(const Key('highlightArea'));
-    await tester.dragFrom(tester.getTopLeft(photo) + const Offset(20, 20), by);
+  /// Taps Done: reads what is inside the frame.
+  Future<void> highlight(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('cropDone')));
     await tester.pumpAndSettle();
-    if (read && find.byKey(const Key('areaRead')).evaluate().isNotEmpty) {
-      await tapKey(tester, 'areaRead');
-    }
   }
 
   Future<void> confirm(WidgetTester tester, [String? corrected]) async {
@@ -140,12 +133,12 @@ void main() {
     expect(find.byKey(const Key('markSkip')), findsNothing);
     await tapKey(tester, 'markTakePhoto');
     expect(find.byType(HighlightScreen), findsOneWidget);
-    // Nothing is highlighted until the person drags.
-    expect(find.byKey(const Key('highlightBox')), findsNothing);
+    // The frame is there from the start; nothing is read until Done.
+    expect(find.byKey(const Key('cropFrame')), findsOneWidget);
     expect(find.byKey(const Key('areaConfirm')), findsNothing);
+    expect(scanner.areasRead, isEmpty);
 
     await highlight(tester);
-    expect(find.byKey(const Key('highlightBox')), findsOneWidget);
     expect(scanner.areasRead, hasLength(1));
     final area = scanner.areasRead.single;
     expect(area.width, greaterThan(12));
@@ -214,9 +207,7 @@ void main() {
     expect(scanner.photosTaken, 2);
   });
 
-  testWidgets('an area with no text says so; highlight again clears it', (
-    tester,
-  ) async {
+  testWidgets('a frame with no text says so', (tester) async {
     scanner.photos.add(_photo());
     await openAdd(tester);
     await startMarking(tester);
@@ -224,19 +215,6 @@ void main() {
     await highlight(tester);
     expect(find.byKey(const Key('areaNothing')), findsOneWidget);
     expect(find.byKey(const Key('areaConfirm')), findsNothing);
-    await tapKey(tester, 'areaRedo');
-    expect(find.byKey(const Key('highlightBox')), findsNothing);
-    expect(find.byKey(const Key('areaNothing')), findsNothing);
-  });
-
-  testWidgets('a tap is not a highlight', (tester) async {
-    scanner.photos.add(_photo());
-    await openAdd(tester);
-    await startMarking(tester);
-    await tapKey(tester, 'markTakePhoto');
-    await highlight(tester, by: const Offset(4, 30));
-    expect(scanner.areasRead, isEmpty);
-    expect(find.byKey(const Key('highlightBox')), findsNothing);
   });
 
   testWidgets('a vitamin has one step; its highlighted words are tapped', (
@@ -297,43 +275,72 @@ void main() {
     expect(find.byKey(const Key('readFailure')), findsOneWidget);
   });
 
-  testWidgets('a magnifier shows while dragging; reading waits for the '
-      'button; corners can be adjusted first', (tester) async {
+  Future<void> openCrop(WidgetTester tester) async {
     scanner
       ..photos.add(_photo())
       ..areaTexts.add('Fictionol');
     await openAdd(tester);
     await startMarking(tester);
     await tapKey(tester, 'markTakePhoto');
-    final photo = find.byKey(const Key('highlightArea'));
-    final gesture = await tester.startGesture(
-      tester.getTopLeft(photo) + const Offset(20, 150),
-    );
-    await gesture.moveBy(const Offset(60, 10));
-    await gesture.moveBy(const Offset(60, 10));
-    await tester.pump();
-    expect(find.byKey(const Key('loupe')), findsOneWidget);
-    await gesture.up();
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('loupe')), findsNothing);
-    expect(scanner.areasRead, isEmpty);
-    expect(find.byKey(const Key('areaRead')), findsOneWidget);
+  }
 
-    // Widen the box by dragging its bottom-right handle.
-    final handle = find.byKey(const Key('handle-2'));
-    final before = tester.getRect(find.byKey(const Key('highlightBox')));
-    expect(handle, findsOneWidget);
-    await tester.drag(handle, const Offset(60, 30));
-    await tester.pumpAndSettle();
-    final after = tester.getRect(find.byKey(const Key('highlightBox')));
-    expect(after.topLeft, before.topLeft);
-    expect(after.width - before.width, closeTo(60, 1));
-    expect(after.height - before.height, closeTo(30, 1));
-    await tapKey(tester, 'areaRead');
+  testWidgets('the first frame is a wide strip on the photo', (tester) async {
+    await openCrop(tester);
+    await highlight(tester);
     final area = scanner.areasRead.single;
-    final scale = tester.getSize(photo).width / 400;
-    expect(area.width, closeTo(after.width / scale, 1));
-    expect(area.height, closeTo(after.height / scale, 1));
+    expect(area.width, greaterThan(area.height * 2));
+    expect((Offset.zero & const Size(400, 300)).contains(area.center), isTrue);
+    expect(area.center.dx, closeTo(200, 2));
     expect(areaText(tester), 'Fictionol');
+  });
+
+  testWidgets('dragging an edge in narrows the frame, which then settles '
+      'and zooms', (tester) async {
+    await openCrop(tester);
+    final before = tester.getRect(find.byKey(const Key('frame-r')));
+    await tester.drag(find.byKey(const Key('frame-r')), const Offset(-100, 0));
+    await tester.pumpAndSettle();
+    await highlight(tester);
+    final area = scanner.areasRead.single;
+    // 85% of the photo's width minus the part dragged away.
+    expect(area.width, lessThan(400 * 0.85 - 20));
+    expect(area.left, closeTo(400 * 0.075, 2));
+    // After settling, the frame is centred again.
+    final after = tester.getRect(find.byKey(const Key('frame-r')));
+    expect(after, isNot(before));
+  });
+
+  testWidgets('moving the photo moves what is in the frame', (tester) async {
+    await openCrop(tester);
+    await tester.drag(find.byKey(const Key('frame-b')), const Offset(0, 40));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(
+      tester.getCenter(find.byKey(const Key('cropPhoto'))),
+      const Offset(-50, 0),
+    );
+    await tester.pumpAndSettle();
+    await highlight(tester);
+    final area = scanner.areasRead.single;
+    // Moving the photo left brings its right side into the frame.
+    expect(area.center.dx, greaterThan(205));
+  });
+
+  testWidgets('pinching zooms in, so the frame holds a smaller area', (
+    tester,
+  ) async {
+    await openCrop(tester);
+    final center = tester.getCenter(find.byKey(const Key('cropPhoto')));
+    final a = await tester.startGesture(center - const Offset(30, 0));
+    final b = await tester.startGesture(center + const Offset(30, 0));
+    for (var i = 0; i < 5; i++) {
+      await a.moveBy(const Offset(-12, 0));
+      await b.moveBy(const Offset(12, 0));
+      await tester.pump();
+    }
+    await a.up();
+    await b.up();
+    await tester.pumpAndSettle();
+    await highlight(tester);
+    expect(scanner.areasRead.single.width, lessThan(400 * 0.85 * 0.7));
   });
 }

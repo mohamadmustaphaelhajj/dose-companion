@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:domain/domain.dart';
-import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/generated/app_localizations.dart';
@@ -64,37 +63,228 @@ class HighlightScreen extends StatefulWidget {
   State<HighlightScreen> createState() => _HighlightScreenState();
 }
 
-class _HighlightScreenState extends State<HighlightScreen> {
-  Offset? _start;
-  Rect? _area;
+class _HighlightScreenState extends State<HighlightScreen>
+    with SingleTickerProviderStateMixin {
+  // Like the iPhone's crop: a frame sits on the photo; the person pinches
+  // and drags the photo under it, or drags the frame's corners and edges.
+  // When they let go, the frame settles back to the centre and the photo
+  // zooms so the same text fills it. Positions are in screen points inside
+  // the photo area ("view"); the photo is drawn at [_offset] and [_scale].
+
+  /// Room kept around the frame when it settles.
+  static const _margin = 24.0;
+  static const _minFrame = 44.0;
+
+  /// The most the photo is enlarged, relative to fitting it in the view.
+  static const _maxZoom = 8.0;
+
+  Size? _view;
+  var _scale = 1.0;
+  var _offset = Offset.zero;
+  var _frame = Rect.zero;
+
+  // Gesture start values.
+  var _startScale = 1.0;
+  var _startOffset = Offset.zero;
+  var _startFocal = Offset.zero;
+
+  /// True while a finger is on the photo or the frame.
+  var _touching = false;
+
+  late final AnimationController _settle = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 250),
+  )..addListener(_animate);
+  ({double scale, Offset offset, Rect frame})? _from;
+  ({double scale, Offset offset, Rect frame})? _to;
+
   var _reading = false;
   String? _read;
   final _text = TextEditingController();
 
-  /// Areas smaller than this (photo pixels) are taken as a stray touch.
-  static const _minSide = 12.0;
-
   @override
   void dispose() {
+    _settle.dispose();
     _text.dispose();
     unawaited(widget.photo.dispose());
     super.dispose();
   }
 
-  Size get _size => widget.photo.size;
+  Size get _photo => widget.photo.size;
 
-  Offset _toPhoto(Offset local, double scale) => Offset(
-    (local.dx / scale).clamp(0, _size.width),
-    (local.dy / scale).clamp(0, _size.height),
-  );
+  double get _fitScale {
+    final view = _view!;
+    return (view.width / _photo.width) < (view.height / _photo.height)
+        ? view.width / _photo.width
+        : view.height / _photo.height;
+  }
+
+  Rect get _photoRect => _offset & (_photo * _scale);
+
+  /// The part of the photo inside the frame, in photo pixels.
+  Rect get _area => Rect.fromLTRB(
+    (_frame.left - _offset.dx) / _scale,
+    (_frame.top - _offset.dy) / _scale,
+    (_frame.right - _offset.dx) / _scale,
+    (_frame.bottom - _offset.dy) / _scale,
+  ).intersect(Offset.zero & _photo);
+
+  /// Fits the photo and puts a wide frame (a name is a long, thin strip)
+  /// on its middle; or, when the view changes size, keeps what the frame
+  /// shows.
+  void _layout(Size view) {
+    if (_view == view) return;
+    final first = _view == null;
+    final area = first ? null : _area;
+    _view = view;
+    if (first) {
+      _scale = _fitScale;
+      final shown = _photo * _scale;
+      _offset = Offset(
+        (view.width - shown.width) / 2,
+        (view.height - shown.height) / 2,
+      );
+      final width = shown.width * 0.85;
+      final height = (width * 0.3).clamp(_minFrame, shown.height * 0.9);
+      _frame = Rect.fromCenter(
+        center: view.center(Offset.zero),
+        width: width,
+        height: height.toDouble(),
+      );
+      return;
+    }
+    final target = _settled(area!);
+    _scale = target.scale;
+    _offset = target.offset;
+    _frame = target.frame;
+  }
+
+  /// Where the frame and photo end up for [area]: frame centred and as big
+  /// as fits, photo zoomed so [area] fills it.
+  ({double scale, Offset offset, Rect frame}) _settled(Rect area) {
+    final view = _view!;
+    final room = Size(view.width - 2 * _margin, view.height - 2 * _margin);
+    var scale = room.width / area.width;
+    if (area.height * scale > room.height) scale = room.height / area.height;
+    scale = scale.clamp(_fitScale, _fitScale * _maxZoom).toDouble();
+    final frame = Rect.fromCenter(
+      center: view.center(Offset.zero),
+      width: area.width * scale,
+      height: area.height * scale,
+    );
+    final offset = frame.topLeft - area.topLeft * scale;
+    return (scale: scale, offset: offset, frame: frame);
+  }
+
+  void _settleNow() {
+    final area = _area;
+    if (area.isEmpty) return;
+    _from = (scale: _scale, offset: _offset, frame: _frame);
+    _to = _settled(area);
+    unawaited(_settle.forward(from: 0));
+  }
+
+  void _animate() {
+    final from = _from;
+    final to = _to;
+    if (from == null || to == null) return;
+    final t = Curves.easeOut.transform(_settle.value);
+    setState(() {
+      _scale = from.scale + (to.scale - from.scale) * t;
+      _offset = Offset.lerp(from.offset, to.offset, t)!;
+      _frame = Rect.lerp(from.frame, to.frame, t)!;
+    });
+  }
+
+  /// Keeps the photo covering the frame.
+  void _keepCovering() {
+    final min = [
+      _frame.width / _photo.width,
+      _frame.height / _photo.height,
+    ].reduce((a, b) => a > b ? a : b);
+    if (_scale < min) _scale = min;
+    final shown = _photo * _scale;
+    _offset = Offset(
+      _offset.dx.clamp(_frame.right - shown.width, _frame.left).toDouble(),
+      _offset.dy.clamp(_frame.bottom - shown.height, _frame.top).toDouble(),
+    );
+  }
+
+  void _photoStart(ScaleStartDetails d) {
+    _settle.stop();
+    _startScale = _scale;
+    _startOffset = _offset;
+    _startFocal = d.localFocalPoint;
+    setState(() {
+      _touching = true;
+      _read = null;
+    });
+  }
+
+  void _photoUpdate(ScaleUpdateDetails d) {
+    // The point of the photo under the fingers stays under them.
+    final under = (_startFocal - _startOffset) / _startScale;
+    setState(() {
+      _scale = (_startScale * d.scale)
+          .clamp(_fitScale * 0.5, _fitScale * _maxZoom)
+          .toDouble();
+      _offset = d.localFocalPoint - under * _scale;
+      _keepCovering();
+    });
+  }
+
+  void _touchEnd() {
+    setState(() => _touching = false);
+    _settleNow();
+  }
+
+  /// Moves the frame's sides named by [sides] (l, t, r, b) by [delta],
+  /// keeping it on the photo and the view, and not too small.
+  void _frameUpdate(String sides, Offset delta) {
+    final bounds = _photoRect.intersect(Offset.zero & _view!);
+    var r = _frame;
+    double side(double v, double lo, double hi) => v.clamp(lo, hi).toDouble();
+    setState(() {
+      _read = null;
+      if (sides.contains('l')) {
+        r = Rect.fromLTRB(
+          side(r.left + delta.dx, bounds.left, r.right - _minFrame),
+          r.top,
+          r.right,
+          r.bottom,
+        );
+      }
+      if (sides.contains('r')) {
+        r = Rect.fromLTRB(
+          r.left,
+          r.top,
+          side(r.right + delta.dx, r.left + _minFrame, bounds.right),
+          r.bottom,
+        );
+      }
+      if (sides.contains('t')) {
+        r = Rect.fromLTRB(
+          r.left,
+          side(r.top + delta.dy, bounds.top, r.bottom - _minFrame),
+          r.right,
+          r.bottom,
+        );
+      }
+      if (sides.contains('b')) {
+        r = Rect.fromLTRB(
+          r.left,
+          r.top,
+          r.right,
+          side(r.bottom + delta.dy, r.top + _minFrame, bounds.bottom),
+        );
+      }
+      _frame = r;
+    });
+  }
 
   Future<void> _readArea() async {
     final area = _area;
-    if (area == null) return;
-    if (area.width < _minSide || area.height < _minSide) {
-      setState(() => _area = null);
-      return;
-    }
+    if (area.isEmpty) return;
     setState(() {
       _reading = true;
       _read = null;
@@ -116,99 +306,56 @@ class _HighlightScreenState extends State<HighlightScreen> {
     });
   }
 
-  /// Size of a corner handle's touch area, in screen points.
-  static const _handle = 48.0;
-  static const _loupeSize = 120.0;
-  static const _loupeGap = 90.0;
-
-  /// The finger's place on the photo while dragging, for the magnifier.
-  Offset? _finger;
-
-  /// The corner being dragged (0 top-left, 1 top-right, 2 bottom-right,
-  /// 3 bottom-left).
-  int? _corner;
-
-  static List<Offset> _corners(Rect r) => [
-    r.topLeft,
-    r.topRight,
-    r.bottomRight,
-    r.bottomLeft,
-  ];
-
-  void _moveCorner(int i, Offset delta, double scale) {
-    final area = _area;
-    if (area == null) return;
-    final corners = _corners(area);
-    final moved = corners[i] + delta;
-    final point = Offset(
-      moved.dx.clamp(0, _size.width),
-      moved.dy.clamp(0, _size.height),
-    );
-    setState(() {
-      _area = Rect.fromPoints(point, corners[(i + 2) % 4]);
-      // Keep the same corner under the finger after the box is re-ordered.
-      _corner = _corners(_area!).indexWhere((c) => c == point);
-      _finger = point * scale;
-      _read = null;
-      _text.clear();
-    });
-  }
-
-  void _dragEnded() => setState(() {
-    _finger = null;
-    _corner = null;
-    final area = _area;
-    if (area != null && (area.width < _minSide || area.height < _minSide)) {
-      _area = null;
-    }
-  });
-
-  /// Shown above the finger, or beside it near the top of the photo.
-  Widget _loupe(Offset finger, double width) {
-    var center = finger - const Offset(0, _loupeGap);
-    if (center.dy < _loupeSize / 2) {
-      final side = finger.dx > width / 2 ? -_loupeGap : _loupeGap;
-      center = finger + Offset(side, 0);
-    }
+  /// A touch target on a corner or edge of the frame.
+  Widget _handle(String sides, Offset at) {
+    const size = 48.0;
     return Positioned(
-      left: center.dx - _loupeSize / 2,
-      top: center.dy - _loupeSize / 2,
-      child: IgnorePointer(
-        child: RawMagnifier(
-          key: const Key('loupe'),
-          size: const Size.square(_loupeSize),
-          magnificationScale: 2,
-          focalPointOffset: finger - center,
-          decoration: const MagnifierDecoration(
-            shape: CircleBorder(
-              side: BorderSide(color: Colors.white, width: 3),
-            ),
-            shadows: [BoxShadow(blurRadius: 6, color: Colors.black45)],
-          ),
-        ),
+      left: at.dx - size / 2,
+      top: at.dy - size / 2,
+      width: size,
+      height: size,
+      child: GestureDetector(
+        key: Key('frame-$sides'),
+        behavior: HitTestBehavior.opaque,
+        onPanStart: (_) {
+          _settle.stop();
+          setState(() => _touching = true);
+        },
+        onPanUpdate: (d) => _frameUpdate(sides, d.delta),
+        onPanEnd: (_) => _touchEnd(),
       ),
     );
   }
-
-  void _redo() => setState(() {
-    _area = null;
-    _read = null;
-    _text.clear();
-  });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final prompt = switch (widget.step) {
       MarkStep.name => l10n.markDragName,
       MarkStep.strength => l10n.markDragStrength,
       MarkStep.words => l10n.markDragWords,
     };
     final read = _read;
+    final busy = _reading || _settle.isAnimating;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AppBar(
+        title: Text(widget.title),
+        actions: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: FilledButton(
+              key: const Key('cropDone'),
+              // The app's buttons are full width; not in the top bar.
+              style: FilledButton.styleFrom(minimumSize: const Size(72, 40)),
+              onPressed: busy || _touching ? null : _readArea,
+              child: Text(l10n.markReadArea),
+            ),
+          ),
+        ],
+      ),
+      // The keyboard covers the panel instead of resizing the photo.
+      resizeToAvoidBottomInset: false,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -217,128 +364,69 @@ class _HighlightScreenState extends State<HighlightScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Text(prompt, style: theme.textTheme.titleMedium),
             ),
-            // The photo does not scroll, so a drag always highlights.
             Expanded(
-              child: Center(
-                child: AspectRatio(
-                  aspectRatio: _size.width / _size.height,
-                  child: LayoutBuilder(
-                    builder: (context, box) {
-                      final scale = box.maxWidth / _size.width;
-                      final area = _area;
-                      return GestureDetector(
-                        key: const Key('highlightArea'),
-                        behavior: HitTestBehavior.opaque,
-                        // The box starts where the finger first touched.
-                        dragStartBehavior: DragStartBehavior.down,
-                        onPanStart: _reading
-                            ? null
-                            : (d) => setState(() {
-                                _start = _toPhoto(d.localPosition, scale);
-                                _finger = d.localPosition;
-                                _area = null;
-                                _read = null;
-                              }),
-                        onPanUpdate: _reading
-                            ? null
-                            : (d) {
-                                final start = _start;
-                                if (start == null) return;
-                                setState(() {
-                                  _finger = d.localPosition;
-                                  _area = Rect.fromPoints(
-                                    start,
-                                    _toPhoto(d.localPosition, scale),
-                                  );
-                                });
-                              },
-                        onPanEnd: _reading ? null : (_) => _dragEnded(),
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Positioned.fill(
-                              child: Image.file(
-                                File(widget.photo.path),
-                                fit: BoxFit.fill,
-                                errorBuilder: (_, _, _) => ColoredBox(
-                                  color: colors.surfaceContainerHighest,
-                                ),
-                              ),
-                            ),
-                            if (area != null)
-                              Positioned(
-                                left: area.left * scale,
-                                top: area.top * scale,
-                                width: area.width * scale,
-                                height: area.height * scale,
-                                child: IgnorePointer(
-                                  child: DecoratedBox(
-                                    key: const Key('highlightBox'),
-                                    decoration: BoxDecoration(
-                                      color: Colors.yellow.withValues(
-                                        alpha: 0.3,
-                                      ),
-                                      border: Border.all(
-                                        color: Colors.yellow.shade700,
-                                        width: 3,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            // Handles to adjust each corner after the drag.
-                            if (area != null && !_reading && _finger == null ||
-                                _corner != null)
-                              for (final (i, corner) in _corners(area!).indexed)
-                                Positioned(
-                                  left: corner.dx * scale - _handle / 2,
-                                  top: corner.dy * scale - _handle / 2,
-                                  width: _handle,
-                                  height: _handle,
-                                  child: GestureDetector(
-                                    key: Key('handle-$i'),
-                                    behavior: HitTestBehavior.opaque,
-                                    dragStartBehavior: DragStartBehavior.down,
-                                    onPanStart: (_) => setState(() {
-                                      _corner = i;
-                                      _finger = corner * scale;
-                                    }),
-                                    onPanUpdate: (d) =>
-                                        _moveCorner(i, d.delta / scale, scale),
-                                    onPanEnd: (_) => _dragEnded(),
-                                    child: Center(
-                                      child: Container(
-                                        width: 22,
-                                        height: 22,
-                                        decoration: BoxDecoration(
-                                          color: Colors.yellow.shade700,
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: Colors.white,
-                                            width: 2,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            // A magnified view of what is under the finger,
-                            // shown away from it, so the edge stays visible.
-                            if (_finger case final f?) _loupe(f, box.maxWidth),
-                          ],
+              child: ClipRect(
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    _layout(box.biggest);
+                    final f = _frame;
+                    final photo = _photoRect;
+                    return Stack(
+                      children: [
+                        Positioned.fill(
+                          child: GestureDetector(
+                            key: const Key('cropPhoto'),
+                            behavior: HitTestBehavior.opaque,
+                            onScaleStart: _reading ? null : _photoStart,
+                            onScaleUpdate: _reading ? null : _photoUpdate,
+                            onScaleEnd: _reading ? null : (_) => _touchEnd(),
+                            child: const ColoredBox(color: Colors.black),
+                          ),
                         ),
-                      );
-                    },
-                  ),
+                        Positioned.fromRect(
+                          rect: photo,
+                          child: IgnorePointer(
+                            child: Image.file(
+                              File(widget.photo.path),
+                              fit: BoxFit.fill,
+                              errorBuilder: (_, _, _) =>
+                                  const ColoredBox(color: Colors.blueGrey),
+                            ),
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              key: const Key('cropFrame'),
+                              painter: _FramePainter(f),
+                            ),
+                          ),
+                        ),
+                        if (!_reading) ...[
+                          _handle('lt', f.topLeft),
+                          _handle('rt', f.topRight),
+                          _handle('rb', f.bottomRight),
+                          _handle('lb', f.bottomLeft),
+                          _handle('l', f.centerLeft),
+                          _handle('r', f.centerRight),
+                          _handle('t', f.topCenter),
+                          _handle('b', f.bottomCenter),
+                        ],
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
-            // A steady height below, so the photo doesn't jump in size
-            // between drawing, reading and confirming.
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 230),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
+            SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                16 + MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 150),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -355,13 +443,15 @@ class _HighlightScreenState extends State<HighlightScreen> {
                           Text(l10n.markReading),
                         ],
                       )
-                    else if (read != null && read.isEmpty)
+                    else if (read == null)
+                      Text(l10n.markAdjust, style: theme.textTheme.bodyLarge)
+                    else if (read.isEmpty)
                       Text(
                         l10n.markNothingThere,
                         key: const Key('areaNothing'),
                         style: theme.textTheme.bodyLarge,
                       )
-                    else if (read != null)
+                    else ...[
                       TextField(
                         key: const Key('areaText'),
                         controller: _text,
@@ -371,24 +461,7 @@ class _HighlightScreenState extends State<HighlightScreen> {
                         ),
                         onChanged: (_) => setState(() {}),
                       ),
-                    if (_area != null &&
-                        read == null &&
-                        !_reading &&
-                        _finger == null) ...[
-                      Text(l10n.markAdjust, style: theme.textTheme.bodyLarge),
-                      const SizedBox(height: 8),
-                      FilledButton.icon(
-                        key: const Key('areaRead'),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(56),
-                        ),
-                        icon: const Icon(Icons.document_scanner_outlined),
-                        label: Text(l10n.markReadArea),
-                        onPressed: _readArea,
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    if (read != null && read.isNotEmpty)
+                      const SizedBox(height: 12),
                       FilledButton(
                         key: const Key('areaConfirm'),
                         style: FilledButton.styleFrom(
@@ -401,30 +474,15 @@ class _HighlightScreenState extends State<HighlightScreen> {
                               ),
                         child: Text(l10n.markConfirm),
                       ),
-                    Row(
-                      children: [
-                        if (_area != null && !_reading)
-                          Expanded(
-                            child: TextButton.icon(
-                              key: const Key('areaRedo'),
-                              icon: const Icon(Icons.highlight_alt),
-                              label: Text(l10n.markRedo),
-                              onPressed: _redo,
-                            ),
-                          ),
-                        Expanded(
-                          child: TextButton.icon(
-                            key: const Key('areaRetake'),
-                            icon: const Icon(Icons.photo_camera_outlined),
-                            label: Text(l10n.markRetake),
-                            onPressed: _reading
-                                ? null
-                                : () =>
-                                      Navigator.of(context)
-                                          .pop(const AreaRetake()),
-                          ),
-                        ),
-                      ],
+                    ],
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      key: const Key('areaRetake'),
+                      icon: const Icon(Icons.photo_camera_outlined),
+                      label: Text(l10n.markRetake),
+                      onPressed: _reading
+                          ? null
+                          : () => Navigator.of(context).pop(const AreaRetake()),
                     ),
                   ],
                 ),
@@ -435,4 +493,45 @@ class _HighlightScreenState extends State<HighlightScreen> {
       ),
     );
   }
+}
+
+/// Dims outside the frame and draws its border and corner brackets.
+class _FramePainter extends CustomPainter {
+  _FramePainter(this.frame);
+  final Rect frame;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outside = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Offset.zero & size)
+      ..addRect(frame);
+    canvas.drawPath(outside, Paint()..color = Colors.black54);
+    canvas.drawRect(
+      frame,
+      Paint()
+        ..color = Colors.white70
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+    final bracket = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.square;
+    final len = (frame.shortestSide / 3).clamp(8, 24).toDouble();
+    for (final (corner, dx, dy) in [
+      (frame.topLeft, 1.0, 1.0),
+      (frame.topRight, -1.0, 1.0),
+      (frame.bottomRight, -1.0, -1.0),
+      (frame.bottomLeft, 1.0, -1.0),
+    ]) {
+      canvas
+        ..drawLine(corner, corner + Offset(dx * len, 0), bracket)
+        ..drawLine(corner, corner + Offset(0, dy * len), bracket);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FramePainter old) => old.frame != frame;
 }
